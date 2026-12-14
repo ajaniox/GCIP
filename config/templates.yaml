@@ -1,0 +1,95 @@
+# GCIP Barchart Collector - report templates (one recipe, any symbol)
+#
+# A template is offered for a symbol when Barchart links its `page` from the symbol's
+# overview page (/{asset_path}/quotes/{symbol}/overview). Edited from the dashboard
+# (Templates page) or by hand; the collector reloads this file automatically.
+#
+#   page:      sub-page of the symbol, e.g. gamma-exposure (or url: with {symbol}/{asset_path})
+#   methods:   csv (Barchart's download), text (tables/text as JSON), png (region screenshot)
+#   supports:  expiration (rolling expiry rules), moneyness (strike range)
+#   schedule:  default schedule for new symbol reports (each one can be changed)
+#
+# The seven templates below are the SPY workflow of scope section 6. Each page and its
+# download link was checked on the live site for SPY on 2 Dec 2026.
+
+- id: gamma_levels
+  name: Gamma Levels
+  description: "Gamma (and delta) exposure by strike - where dealer hedging may pin or accelerate price."
+  category: options
+  page: gamma-exposure
+  asset_types: [stock, etf, index]
+  supports: [moneyness]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 2
+
+- id: expected_move
+  name: Expected Move
+  description: "The move priced in by options for each expiration (straddle-based), in points and percent."
+  category: options
+  page: expected-move
+  asset_types: [stock, etf, index]
+  schedule: {at: ["09:35", "12:00", "15:45"], days: trading}
+  priority: 2
+
+- id: put_call_ratios
+  name: Put Call Ratios
+  description: "Put/call volume and open-interest ratios by expiration."
+  category: options
+  page: put-call-ratios
+  asset_types: [stock, etf, index]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 2
+
+- id: options_flow
+  name: Options Flow
+  description: "Large option trades in this symbol as they print (sweeps and blocks)."
+  category: options
+  page: options-flow
+  asset_types: [stock, etf, index]
+  schedule: {every: 30m, window: "09:45-16:15", days: trading}
+  priority: 2
+
+- id: unusual_options_activity
+  name: Unusual Options Activity
+  description: "This symbol's option contracts trading at unusually high volume relative to open interest."
+  category: options
+  page: unusual-activity
+  file_label: UOA
+  asset_types: [stock, etf, index]
+  schedule: {every: 30m, window: "09:45-16:15", days: trading}
+  priority: 2
+
+- id: options_chain
+  name: Options Chain
+  description: "Full options chain (stacked calls and puts) for the chosen expiration and strike range."
+  category: options
+  page: options
+  asset_types: [stock, etf, index]
+  supports: [expiration, moneyness]
+  params: {expiration: nearest, moneyness: "allRows"}
+  schedule: {at: ["09:45", "12:30", "15:45"], days: trading}
+  priority: 3
+
+- id: volatility_greeks
+  name: Volatility Greeks
+  description: "Implied volatility and the Greeks (delta, gamma, theta, vega) per strike for the chosen expiration."
+  category: options
+  page: volatility-greeks
+  asset_types: [stock, etf, index]
+  supports: [expiration, moneyness]
+  params: {expiration: nearest, moneyness: "allRows"}
+  schedule: {at: ["09:45", "12:30", "15:45"], days: trading}
+  priority: 3
+
+# Screenshot (PNG) of the daily chart - scope 9 "replace Windows Snipping Tool".
+# Region checked on the live site for NVDA on 2 Dec 2026; uses no downloads.
+- id: technical_chart
+  name: Technical Chart
+  description: "Daily OHLC chart (6 months) with volume, as a PNG: symbol, timeframe, price scale and legend included."
+  category: technical
+  page: technical-chart
+  asset_types: [stock, etf, index, future]
+  methods: [png]
+  capture: {screenshot_selector: "[class*='technical-chart'] img"}
+  schedule: {at: ["09:35", "16:05"], days: trading}
+  priority: 4

@@ -1,0 +1,934 @@
+# GCIP Barchart Collector - report register
+#
+# Every URL below was checked on the live Barchart site on 30 Nov 2026: the page
+# exists, shows a data table and has a "download" link. The available views were
+# read from each page's view selector. A real logged-in download has not been
+# tested yet; set `verified: true` after `python -m collector once <id>` works.
+#
+# Views (Barchart's selector):  main, technical, performance, moving_averages,
+#   fundamental, mini_chart, pre_post_market. Pages WITHOUT a selector (unusual
+#   options activity, options flow, insider/politician trading, ...) have only `main`.
+# Every view download counts as one download against the daily allowance.
+#
+#   schedule:
+#     every: 15m  + window: "09:45-16:15"     repeat within a window (Eastern time)
+#     at: "08:00" or ["09:00", "12:00"]         fixed times
+#     post_close: 30                            minutes after the actual close
+#     every: 2h + window: regular               named windows: premarket 04:00-09:30, regular 09:30-16:00,
+#                                               after_hours 16:00-20:00, overnight 20:00-04:00, extended 04:00-20:00
+#     window: "20:00-04:00"                     an end before the start runs past midnight
+#     manual: true                              never scheduled; Download Now only
+#     days: trading | weekdays | daily | [sat] | [mon, thu]
+#     month_days: [1, 15, -1]                   only these days of the month (-1 = last day); combined with
+#                                               `days`, so use days: daily unless the date must also be a trading day
+#
+# Run `python -m collector plan` to see the projected downloads per day.
+
+# =================================================================== OPTIONS
+- id: uoa_stocks
+  name: Unusual Options Activity - Stocks
+  description: "Stock option contracts trading at unusually high volume compared with their open interest. Often a sign of large new positions ('smart money')."
+  asset_class: options
+  url: https://www.barchart.com/options/unusual-activity/stocks
+  page_type: single_view
+  views: [main]
+  schedule: {every: 15m, window: "09:45-16:15", days: trading}
+  priority: 1
+  enabled: true
+  verified: true
+  notes: Single view. Barchart also offers this report by email (morning, mid-day, end-of-day).
+
+- id: uoa_etfs
+  name: Unusual Options Activity - ETFs
+  description: "Unusual options activity on ETFs: contracts trading far above their usual volume relative to open interest."
+  asset_class: options
+  url: https://www.barchart.com/options/unusual-activity/etfs
+  page_type: single_view
+  views: [main]
+  schedule: {every: 30m, window: "09:45-16:15", days: trading}
+  priority: 2
+  enabled: true
+  verified: true
+
+- id: uoa_indices
+  name: Unusual Options Activity - Indices
+  description: "Unusual options activity on index options (for example SPX, VIX, NDX)."
+  asset_class: options
+  url: https://www.barchart.com/options/unusual-activity/indices
+  page_type: single_view
+  views: [main]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 3
+  enabled: false
+
+- id: options_flow_stocks
+  name: Options Flow - Stocks
+  description: "Large option trades on stocks as they print across all US option exchanges, including sweeps and blocks."
+  asset_class: options
+  url: https://www.barchart.com/options/options-flow/stocks
+  page_type: single_view
+  views: [main]
+  schedule: {every: 30m, window: "09:45-16:15", days: trading}
+  priority: 1
+  enabled: false
+
+- id: options_flow_etfs
+  name: Options Flow - ETFs
+  description: "Large option trades on ETFs across all US option exchanges."
+  asset_class: options
+  url: https://www.barchart.com/options/options-flow/etfs
+  page_type: single_view
+  views: [main]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 2
+  enabled: false
+
+- id: most_active_options
+  name: Most Active Options - Stocks
+  description: "Stocks with the highest total options volume today, with the put/call breakdown."
+  asset_class: options
+  url: https://www.barchart.com/options/most-active/stocks
+  views: [main]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 2
+  enabled: true
+  verified: true
+  notes: "Views available - main, technical, performance, moving_averages, mini_chart."
+
+- id: options_volume_leaders
+  name: Options Volume Leaders - Stocks
+  description: "Individual option contracts with the highest trading volume today."
+  asset_class: options
+  url: https://www.barchart.com/options/volume-leaders/stocks
+  page_type: single_view
+  views: [main]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 3
+  enabled: false
+
+- id: iv_rank_high
+  name: IV Rank and IV Percentile - High
+  description: "Stocks whose implied volatility is high compared with its own past year (IV Rank and IV Percentile). Useful for option-selling setups."
+  asset_class: options
+  url: https://www.barchart.com/options/iv-rank-percentile/high
+  views: [main, technical]
+  schedule: {post_close: 30, days: trading}
+  priority: 2
+  enabled: false
+  verified: true
+
+- id: iv_rank_low
+  name: IV Rank and IV Percentile - Low
+  description: "Stocks whose implied volatility is low compared with its own past year. Useful for option-buying setups."
+  asset_class: options
+  url: https://www.barchart.com/options/iv-rank-percentile/low
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: highest_implied_volatility
+  name: Highest Implied Volatility
+  description: "Option contracts with the highest implied volatility."
+  asset_class: options
+  url: https://www.barchart.com/options/highest-implied-volatility/highest
+  page_type: single_view
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: iv_change_increase
+  name: Percent Change in Volatility - Increase
+  description: "Stocks whose implied volatility rose the most today."
+  asset_class: options
+  url: https://www.barchart.com/options/volatility-percent-change/increase
+  page_type: single_view
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: options_upcoming_earnings
+  name: Options - Upcoming Earnings
+  description: "Stocks with earnings coming up, with their options volume and implied volatility."
+  asset_class: options
+  url: https://www.barchart.com/options/upcoming-earnings
+  views: [main]
+  schedule: {at: "08:30", days: trading}
+  priority: 3
+  enabled: false
+
+# =================================================================== STOCKS AND ETFS
+- id: stock_volume_leaders
+  name: Stock Volume Leaders
+  description: "Stocks with the highest share volume today across all US exchanges."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/most-active/daily-volume-leaders
+  views: [main, technical]
+  schedule: {every: 60m, window: "10:00-16:00", days: trading}
+  priority: 2
+  enabled: false
+
+- id: stock_price_volume_leaders
+  name: Stock Price Volume (Dollar Volume) Leaders
+  description: "Stocks ranked by dollar volume (price x volume): where the most money is trading."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/most-active/price-volume-leaders
+  views: [main, technical]
+  schedule: {at: ["11:00", "14:00"], days: trading}
+  priority: 2
+  enabled: false
+
+- id: etf_volume_leaders
+  name: ETF Volume Leaders
+  description: "ETFs with the highest share volume today."
+  asset_class: etfs
+  url: https://www.barchart.com/etfs-funds/volume-leaders/daily-leaders
+  views: [main, technical]
+  schedule: {at: ["11:00", "14:00"], days: trading}
+  priority: 2
+  enabled: false
+
+- id: etf_price_volume_leaders
+  name: ETF Price Volume Leaders
+  description: "ETFs ranked by dollar volume (price x volume)."
+  asset_class: etfs
+  url: https://www.barchart.com/etfs-funds/volume-leaders/price-leaders
+  views: [main]
+  schedule: {post_close: 20, days: trading}
+  priority: 3
+  enabled: false
+
+- id: premarket_most_active
+  name: Pre-Market Most Active
+  description: "Most actively traded stocks in the pre-market session (before 09:30 ET)."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/pre-market-trading/volume-advances
+  views: [main, technical]
+  schedule: {at: "09:15", days: trading}
+  priority: 2
+  enabled: false
+
+- id: premarket_gap_up
+  name: Pre-Market Gap Up
+  description: "Stocks trading well above yesterday's close in the pre-market session."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/pre-market-trading/gap/gap-up
+  views: [main]
+  schedule: {at: "09:15", days: trading}
+  priority: 2
+  enabled: false
+
+- id: premarket_gap_down
+  name: Pre-Market Gap Down
+  description: "Stocks trading well below yesterday's close in the pre-market session."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/pre-market-trading/gap/gap-down
+  views: [main]
+  schedule: {at: "09:15", days: trading}
+  priority: 2
+  enabled: false
+
+- id: postmarket_most_active
+  name: Post-Market Most Active
+  description: "Most actively traded stocks after the close (after 16:00 ET)."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/post-market-trading/volume-advances
+  views: [main]
+  schedule: {at: "17:30", days: trading}
+  priority: 3
+  enabled: false
+
+- id: postmarket_gap_up
+  name: Post-Market Gap Up
+  description: "Stocks trading well above today's close in the after-hours session."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/post-market-trading/gap/gap-up
+  views: [main]
+  schedule: {at: "17:30", days: trading}
+  priority: 3
+  enabled: false
+
+- id: postmarket_gap_down
+  name: Post-Market Gap Down
+  description: "Stocks trading well below today's close in the after-hours session."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/post-market-trading/gap/gap-down
+  views: [main]
+  schedule: {at: "17:30", days: trading}
+  priority: 3
+  enabled: false
+
+- id: price_surprises_bullish
+  name: Bullish Price Surprises
+  description: "Stocks that moved up far more than usual today, ranked by standard deviations."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/price-surprises/bullish
+  views: [main, technical]
+  schedule: {post_close: 20, days: trading}
+  priority: 2
+  enabled: false
+
+- id: price_surprises_bearish
+  name: Bearish Price Surprises
+  description: "Stocks that moved down far more than usual today, ranked by standard deviations."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/price-surprises/bearish
+  views: [main, technical]
+  schedule: {post_close: 20, days: trading}
+  priority: 2
+  enabled: false
+
+- id: new_52_week_highs
+  name: New 52-Week Highs
+  description: "Stocks that reached a new 52-week high today."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/highs-lows/highs
+  views: [main, technical]
+  schedule: {post_close: 20, days: trading}
+  priority: 2
+  enabled: false
+
+- id: new_52_week_lows
+  name: New 52-Week Lows
+  description: "Stocks that reached a new 52-week low today."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/highs-lows/lows
+  views: [main, technical]
+  schedule: {post_close: 20, days: trading}
+  priority: 2
+  enabled: false
+
+- id: gap_up
+  name: Gap Up Stocks
+  description: "Stocks that opened well above yesterday's close today."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/performance/gap/gap-up
+  views: [main, technical]
+  schedule: {at: "09:50", days: trading}
+  priority: 2
+  enabled: false
+
+- id: gap_down
+  name: Gap Down Stocks
+  description: "Stocks that opened well below yesterday's close today."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/performance/gap/gap-down
+  views: [main, technical]
+  schedule: {at: "09:50", days: trading}
+  priority: 2
+  enabled: false
+
+# =================================================================== SECTORS, INDUSTRIES, INDICES
+- id: industry_rankings
+  name: Industry Group Rankings
+  description: "Industry groups ranked by Barchart's strength score. Shows sector rotation."
+  asset_class: sectors
+  url: https://www.barchart.com/stocks/sectors/industry-rankings
+  page_type: single_view
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 2
+  enabled: false
+  notes: Single view. The "Stock Market Sectors" overview page has no download link.
+
+- id: industry_performance
+  name: Industry Performance (sector performance)
+  description: "Price performance of each industry group over the chosen period."
+  asset_class: sectors
+  url: https://www.barchart.com/stocks/sectors/industry-performance
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: market_indices
+  name: Market Indices
+  description: "Major US market indices (S&P 500, Dow, Nasdaq, Russell and others) with daily change."
+  asset_class: indices
+  url: https://www.barchart.com/stocks/indices
+  views: [main, technical]
+  schedule: {at: ["12:00", "16:20"], days: trading}
+  priority: 2
+  enabled: false
+
+# =================================================================== FUTURES, FOREX, CRYPTO
+- id: futures_most_active
+  name: Most Active Futures
+  description: "Futures contracts with the highest trading volume across all markets."
+  asset_class: futures
+  url: https://www.barchart.com/futures/most-active/all
+  views: [main, technical]
+  schedule: {at: ["08:30", "16:30"], days: weekdays}
+  priority: 3
+  enabled: false
+
+- id: commodities_prices
+  name: Commodities Prices
+  description: "Prices of the main commodity futures (energy, metals, grains, softs, livestock)."
+  asset_class: futures
+  url: https://www.barchart.com/futures/major-commodities
+  views: [main, technical]
+  schedule: {at: "16:30", days: weekdays}
+  priority: 3
+  enabled: false
+
+- id: forex_major_rates
+  name: Forex Popular Cross Rates
+  description: "Popular currency cross rates with daily change."
+  asset_class: forex
+  url: https://www.barchart.com/forex/major-rates
+  views: [main, technical]
+  schedule: {at: "16:30", days: weekdays}
+  priority: 3
+  enabled: false
+
+- id: crypto_major_coins
+  name: Popular Crypto Coins
+  description: "Prices and daily changes for the main cryptocurrencies."
+  asset_class: crypto
+  url: https://www.barchart.com/crypto/major-coins
+  views: [main, technical]
+  schedule: {at: "16:30", days: daily}
+  priority: 3
+  enabled: false
+
+- id: crypto_market_caps
+  name: Cryptocurrency Market Capitalizations
+  description: "Cryptocurrencies ranked by market capitalization."
+  asset_class: crypto
+  url: https://www.barchart.com/crypto/market-capitalizations
+  page_type: single_view
+  views: [main]
+  schedule: {at: "16:30", days: daily}
+  priority: 4
+  enabled: false
+
+# =================================================================== INSIDERS, POLITICIANS, SHORT INTEREST
+- id: insider_trading
+  name: Insider Trading Activity
+  description: "Recent buying and selling by company insiders (officers, directors, large holders) from SEC filings."
+  asset_class: insiders
+  url: https://www.barchart.com/investing-ideas/insider-trading-activity
+  page_type: single_view
+  views: [main]
+  schedule: {at: "18:00", days: trading}
+  priority: 2
+  enabled: false
+
+- id: politician_trading
+  name: Politician Insider Trading
+  description: "Recent stock trades disclosed by members of the US Congress."
+  asset_class: insiders
+  url: https://www.barchart.com/investing-ideas/politician-insider-trading
+  page_type: single_view
+  views: [main]
+  schedule: {at: "18:00", days: trading}
+  priority: 2
+  enabled: false
+
+- id: short_interest
+  name: Short Interest Stocks
+  description: "Stocks with the highest short interest as a share of the float, with days to cover. Updated twice a month."
+  asset_class: stocks
+  url: https://www.barchart.com/investing-ideas/short-interest-stocks/stocks
+  views: [main, technical]
+  schedule: {at: "08:00", days: [sat]}
+  priority: 3
+  enabled: false
+  notes: Barchart publishes short interest twice a month.
+
+# =================================================================== EARNINGS, DIVIDENDS
+- id: earnings_weekly
+  name: Earnings Within 7 Days
+  description: "Companies reporting earnings in the next 7 trading days. Collected in all six views on Saturdays."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/earnings-within-7-days
+  views: [main, technical, performance, moving_averages, fundamental, mini_chart]
+  schedule: {at: "05:30", days: [sat]}
+  priority: 3
+  enabled: true
+  verified: true
+  notes: "The weekly report that needs all six views. Scope 12: Saturday 4:30 AM Central = 5:30 AM Eastern."
+
+- id: dividends_calendar
+  name: Dividends Calendar
+  description: "Stocks going ex-dividend on each of the next five dates in Barchart's calendar: dividend, yield, ex-dividend and payable dates. One file per date."
+  asset_class: stocks
+  url: https://www.barchart.com/stocks/earnings-dividends
+  page_type: calendar_tabs
+  views: [day1, day2, day3, day4, day5]
+  view_labels: {day1: "1st date", day2: "2nd date", day3: "3rd date", day4: "4th date", day5: "5th date"}
+  view_params: {day1: "dividends:1", day2: "dividends:2", day3: "dividends:3", day4: "dividends:4", day5: "dividends:5"}
+  views_share_columns: true
+  schedule: {at: "05:45", days: [sat]}
+  priority: 3
+  enabled: true
+  verified: true
+  notes: "Scope 12 - Saturday dividend collection (time is editable). The page shows one date at a time and its Dividends tab cannot be chosen by URL, so the collector clicks the Dividends link of date card 1..5 (on Saturday: the coming week). Each file's sidecar records the date shown (view_check). The page's default Earnings tab is not collected here; Earnings Within 7 Days covers earnings."
+
+# =================================================================== TECHNICAL SCREENS
+- id: top_stocks_to_own
+  name: Top Stocks to Own (Barchart signals)
+  description: "Stocks with the strongest Barchart technical opinion (signal) rating."
+  asset_class: technical
+  url: https://www.barchart.com/stocks/signals/top-bottom/top
+  views: [main, technical]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: bottom_stocks
+  name: Bottom Stocks (Barchart signals)
+  description: "Stocks with the weakest Barchart technical opinion (signal) rating."
+  asset_class: technical
+  url: https://www.barchart.com/stocks/signals/top-bottom/bottom
+  views: [main, technical]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+- id: new_recommendations
+  name: Signal New Recommendations
+  description: "Stocks whose Barchart technical signal changed today (new buy or sell)."
+  asset_class: technical
+  url: https://www.barchart.com/stocks/signals/new-recommendations
+  views: [main]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+  notes: "No download button found on this page when checked (30 Nov 2026, evening). Check again during market hours."
+
+- id: top_100_stocks
+  name: Top 100 Stocks
+  description: "Barchart's Top 100 stocks, ranked by weighted alpha (price strength over the past year)."
+  asset_class: technical
+  url: https://www.barchart.com/stocks/top-100-stocks
+  views: [main, technical]
+  schedule: {post_close: 30, days: trading}
+  priority: 3
+  enabled: false
+
+# =================================================================== OLD-SYSTEM REPORTS (from the backup code, 92B / 92S)
+# Added 1 Dec 2026. Same pages the old code downloaded once a day (Main view only).
+- id: implied_volatility_range_high
+  name: Implied vs Realized Volatility - High
+  description: "Stocks whose implied volatility is high compared with their realized (historical) volatility."
+  asset_class: options
+  url: https://www.barchart.com/options/implied-volatility-range/high
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+
+- id: options_percent_change_increase
+  name: Percent Change in Open Interest - Increase
+  description: "Option contracts whose open interest grew the most in percent terms."
+  asset_class: options
+  url: https://www.barchart.com/options/options-percent-change/increase
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+
+- id: open_interest_change_increase
+  name: Change in Open Interest - Increase
+  description: "Option contracts whose open interest grew the most: new positions being opened."
+  asset_class: options
+  url: https://www.barchart.com/options/open-interest-change/increase
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+
+- id: highest_open_positions_stocks
+  name: Highest Open Positions - Stocks
+  description: "Stocks with the largest total options open interest."
+  asset_class: options
+  url: https://www.barchart.com/options/highest-open-positions/stocks
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+
+- id: volume_change_stocks
+  name: Unusual Options Volume - Stocks
+  description: "Stocks whose options volume is unusually high compared with their average (unusual options volume)."
+  asset_class: options
+  url: https://www.barchart.com/options/volume-change/stocks
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+
+- id: options_time_sales
+  name: Options Time and Sales
+  description: "Trade-by-trade option prints. This page has no download button for a full list; it needs a symbol first."
+  asset_class: options
+  url: https://www.barchart.com/options/time-and-sales
+  views: [main]
+  schedule: {post_close: 40, days: trading}
+  priority: 3
+  enabled: false
+  notes: No download button on this page (needs a symbol first). Cannot be collected as a list.
+
+- id: covered_calls
+  name: Covered Calls
+  description: "Covered-call ideas: buy the stock and sell a call, ranked by potential return."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/income-strategies/covered-calls
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+  verified: true
+
+- id: naked_puts
+  name: Naked Puts
+  description: "Cash-secured (naked) put ideas: sell a put, ranked by potential return and probability."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/income-strategies/naked-puts
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: bear_call_spread
+  name: Bear Call Spread
+  description: "Bear call credit spread ideas: sell a call and buy a higher call. Profits if the stock stays below the short strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/vertical-spreads/bear-call-spread
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: bull_call_spread
+  name: Bull Call Spread
+  description: "Bull call debit spread ideas: buy a call and sell a higher call. Profits if the stock rises."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/vertical-spreads/bull-call-spread
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: bear_put_spread
+  name: Bear Put Spread
+  description: "Bear put debit spread ideas: buy a put and sell a lower put. Profits if the stock falls."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/vertical-spreads/bear-put-spread
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: bull_put_spread
+  name: Bull Put Spread
+  description: "Bull put credit spread ideas: sell a put and buy a lower put. Profits if the stock stays above the short strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/vertical-spreads/bull-put-spread
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: married_put
+  name: Married Put
+  description: "Married put ideas: own the stock and buy a put to protect it."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/protection-strategies/married-put
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: protective_collar
+  name: Protective Collar
+  description: "Collar ideas: own the stock, buy a put and sell a call to limit risk at low cost."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/protection-strategies/protective-collar
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_straddle
+  name: Long Straddle
+  description: "Long straddle ideas: buy a call and a put at the same strike. Profits from a big move either way."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/straddles-strangles/long-straddle
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_straddle
+  name: Short Straddle
+  description: "Short straddle ideas: sell a call and a put at the same strike. Profits if the stock stays still."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/straddles-strangles/short-straddle
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_strangle
+  name: Long Strangle
+  description: "Long strangle ideas: buy an out-of-the-money call and put. Profits from a big move either way."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/straddles-strangles/long-strangle
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_strangle
+  name: Short Strangle
+  description: "Short strangle ideas: sell an out-of-the-money call and put. Profits if the stock stays in a range."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/straddles-strangles/short-strangle
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_call_calendar
+  name: Long Call Calendar
+  description: "Long call calendar ideas: sell a near-term call and buy a later call at the same strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/long-call-calendar
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_put_calendar
+  name: Long Put Calendar
+  description: "Long put calendar ideas: sell a near-term put and buy a later put at the same strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/long-put-calendar
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_call_diagonal
+  name: Long Call Diagonal
+  description: "Long call diagonal ideas: buy a longer-dated call and sell a nearer call at a different strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/long-call-diagonal
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_call_diagonal
+  name: Short Call Diagonal
+  description: "Short call diagonal ideas: sell a longer-dated call and buy a nearer call at a different strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/short-call-diagonal
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_put_diagonal
+  name: Long Put Diagonal
+  description: "Long put diagonal ideas: buy a longer-dated put and sell a nearer put at a different strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/long-put-diagonal
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_put_diagonal
+  name: Short Put Diagonal
+  description: "Short put diagonal ideas: sell a longer-dated put and buy a nearer put at a different strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/horizontal-spreads/short-put-diagonal
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_call_butterfly
+  name: Long Call Butterfly
+  description: "Long call butterfly ideas: a low-cost bet that the stock ends near the middle strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/long-call-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_call_butterfly
+  name: Short Call Butterfly
+  description: "Short call butterfly ideas: profits if the stock moves away from the middle strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/short-call-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_put_butterfly
+  name: Long Put Butterfly
+  description: "Long put butterfly ideas: a low-cost bet that the stock ends near the middle strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/long-put-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_put_butterfly
+  name: Short Put Butterfly
+  description: "Short put butterfly ideas: profits if the stock moves away from the middle strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/short-put-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_iron_butterfly
+  name: Long Iron Butterfly
+  description: "Long iron butterfly ideas: profits from a large move away from the center strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/long-iron-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_iron_butterfly
+  name: Short Iron Butterfly
+  description: "Short iron butterfly ideas: collects premium if the stock stays near the center strike."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/butterfly-spreads/short-iron-butterfly
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_call_condor
+  name: Long Call Condor
+  description: "Long call condor ideas: profits if the stock stays between the two middle strikes."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/long-call-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_call_condor
+  name: Short Call Condor
+  description: "Short call condor ideas: profits if the stock moves outside the outer strikes."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/short-call-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_put_condor
+  name: Long Put Condor
+  description: "Long put condor ideas: profits if the stock stays between the two middle strikes."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/long-put-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_put_condor
+  name: Short Put Condor
+  description: "Short put condor ideas: profits if the stock moves outside the outer strikes."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/short-put-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: long_iron_condor
+  name: Long Iron Condor
+  description: "Long iron condor ideas: profits from a large move in either direction."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/long-iron-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+- id: short_iron_condor
+  name: Short Iron Condor
+  description: "Short iron condor ideas: collects premium if the stock stays inside a range."
+  asset_class: option_strategies
+  url: https://www.barchart.com/options/condor-strategies/short-iron-condor
+  views: [main]
+  schedule: {post_close: 45, days: trading}
+  priority: 4
+  enabled: false
+
+# =================================================================== CUSTOM (added from the dashboard)
+- id: market_breadth
+  name: Market Breadth
+  description: "Daily stock activity per exchange, new highs/lows for every period, and moving-average participation (Market Performance Indicator)."
+  asset_class: custom
+  url: https://www.barchart.com/stocks/momentum
+  page_type: steps
+  views: [main]
+  view_url_param: false
+  schedule: {at: ["09:35", "12:00", "16:30"], days: trading}
+  priority: 2
+  enabled: true
+  methods: [text, png]
+  capture: {text_selectors: ["#main-content-column"], text_blocks: [.bc-activity-per-exchange], screenshot_selector: "#main-content-column .barchart-content-block, #main-content-column table"}
+  steps: [{action: wait, selector: table, seconds: 15.0}]
+  verified: true
+  notes: "Scope 9 breadth page, checked live 2 Dec 2026: issues and share volume per exchange (NYSE, NASDAQ), new highs/lows for 5-day to YTD (overall and per exchange) and moving-average participation (5-200 day; today, yesterday, last week, last month). Text and PNG only: no downloads used."
+
+- id: market_sector_performance
+  name: Market Sector Performance
+  description: "Stock Market & Sector Performance: S&P 500 vs S&P sectors 1-year chart, and the percentage of stocks above their 5-200 day moving averages for S&P sectors, S&P, Russell, Dow and Nasdaq indexes."
+  asset_class: custom
+  url: https://www.barchart.com/stocks/market-performance
+  page_type: steps
+  views: [main]
+  view_url_param: false
+  schedule: {at: ["09:35", "12:00", "16:30"], days: trading}
+  priority: 2
+  enabled: true
+  methods: [text, png]
+  capture: {text_selectors: ["#main-content-column"], screenshot_selector: ".market-performance-chart-out"}
+  steps: [{action: wait, selector: ".market-performance-chart canvas", seconds: 20.0}, {action: wait, selector: "#main-content-column table", seconds: 15.0}]
+  verified: true
+  notes: "Client request (2 Dec 2026): screenshot the graph and copy the complete table. Text = all five moving-average tables (S&P 500 sectors, More S&P Indexes, Russell, Dow Jones, Nasdaq); PNG = the S&P 500 vs sectors 1-year chart. Text and PNG only: no downloads used."
+
+- id: economic_overview
+  name: Economic Overview
+  description: "Economic Overview: 10-year Treasury yield chart, Treasury yields, mortgage rates, SOFR, house price index, key rates, interest rates and inflation rates."
+  asset_class: custom
+  url: https://www.barchart.com/economy/overview
+  page_type: steps
+  views: [main]
+  view_url_param: false
+  schedule: {at: ["09:35", "12:00", "16:30"], days: trading}
+  priority: 2
+  enabled: true
+  methods: [text, png]
+  capture: {text_selectors: ["#main-content-column", ".right-column .bc-side-widget"], text_blocks: [.bc-economy-charts], screenshot_selector: ".bc-economy-charts"}
+  # The grids below the fold (SOFR, House Pricing) load their rows only after being scrolled into view.
+  steps:
+    - {action: wait, selector: ".bc-economy-charts canvas", seconds: 20.0}
+    - {action: wait, selector: "#main-content-column bc-data-grid", seconds: 15.0}
+    - {action: scroll, selector: "#main-content-column bc-data-grid >> nth=2"}
+    - {action: wait, seconds: 3.0}
+    - {action: scroll, selector: "#main-content-column bc-data-grid >> nth=3"}
+    - {action: wait, seconds: 3.0}
+  verified: true
+  notes: "Client request (2 Dec 2026): copy the information and screenshot the existing graphs. Text = Treasury Yields, Mortgage Rates, SOFR, House Pricing Index grids, the chart's headline value, and the Key Rates, Interest Rates and Inflation Rates side panels; PNG = the 10-Year Treasury Yield chart (the only graph on the page). Text and PNG only: no downloads used."

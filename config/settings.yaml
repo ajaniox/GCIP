@@ -1,0 +1,54 @@
+# GCIP Barchart Collector - global settings
+# Relative paths are relative to the project folder.
+
+timezone: America/New_York          # all schedule times are Eastern (market) time
+data_root: Downloads                # project folder/Downloads; staging/, final/, quarantine/ go here (Settings page to change)
+database: data/collector.db
+log_dir: logs
+scheduler_tick_seconds: 30
+session_poll_seconds: 30            # how often to re-check while waiting for you to log in
+quarantine_retention_days: 30
+
+quota:
+  daily_cap: 250                    # Barchart Premier allowance
+  safety_reserve: 10                # kept free for manual downloads
+  reset_time: "00:00"               # Eastern time the allowance resets - CONFIRM WITH BARCHART
+  count_each_view: true             # each view download counts as one download
+
+browser:
+  profile_dir: browser_profiles/barchart
+  headless: false                   # keep visible so you can complete logins / security checks
+  page_timeout_seconds: 60
+  download_timeout_seconds: 90
+  settle_seconds: 4
+  min_gap_seconds: 25               # polite pause between downloads
+  restart_after_jobs: 200
+
+retry:
+  max_attempts: 2
+  backoff_seconds: [60, 180]
+  circuit_breaker_failures: 3       # pause a report after this many failures in a row
+  circuit_breaker_cooldown_minutes: 60
+
+validation:
+  min_bytes: 100
+  min_rows: 1
+  on_schema_change: alert           # alert | quarantine
+
+notifications:
+  windows_toast: true
+  webhook_url: null                 # e.g. https://ntfy.sh/<your-private-topic> for phone push
+  outbox_dir: null                  # folder for JSON alerts picked up by the GCIP notification service
+  low_quota_warning: 25
+
+storage:
+  # File name tokens: {symbol} {name} {report_id} {view} {date} {time} {seconds}.
+  # Empty ones (no symbol, the "main" view) are dropped with their underscore, e.g.
+  #   SPY_Gamma_Levels_20261201_1400.csv   Earnings_Within_7_Days_Technical_20261205_0530.csv
+  filename_pattern: "{symbol}_{name}_{view}_{date}_{time}"
+  onedrive_dir: null                # e.g. C:/Users/you/OneDrive/GCIP_Data - every file is copied here (Settings page)
+  external_dir: null                # e.g. E:/GCIP_Data - another copy (external drive)
+
+api:
+  host: 127.0.0.1
+  port: 8765

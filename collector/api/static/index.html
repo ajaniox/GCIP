@@ -1,0 +1,1246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GCIP Barchart Collector</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%231d3557'/%3E%3Cpath d='M8 23V15M14 23V9M20 23v-6M26 23V12' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';</script>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f9fafb; --hover: #f3f4f6; --sel: #eef2ff;
+    --ink: #111827; --ink-2: #374151; --sub: #6b7280; --faint: #9ca3af;
+    --line: #e5e7eb; --line-2: #f0f1f3;
+    --accent: #4f46e5; --accent-hover: #4338ca; --accent-soft: #eef2ff;
+    --ok: #16a34a; --bad: #dc2626; --warn: #d97706; --mute: #9ca3af;
+    --sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    --r: 8px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 15.5px/1.55 var(--sans); color: var(--ink); background: var(--bg); display: grid; grid-template-columns: 272px 1fr; -webkit-font-smoothing: antialiased; }
+  code, .mono { font-family: var(--mono); font-size: 13.5px; }
+  svg { display: block; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--sub); font-size: 14px; }
+
+  /* ---------- sidebar ---------- */
+  aside { background: var(--panel); border-right: 1px solid var(--line); height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; }
+  .brand { display: flex; gap: 12px; align-items: center; padding: 20px 20px 18px; }
+  .brand .sq { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; flex: none; }
+  .brand h1 { font: 600 16.5px/1.2 var(--sans); margin: 0; letter-spacing: -.01em; }
+  .brand .sub { font-size: 13px; color: var(--sub); }
+  .state { margin: 0 12px 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); }
+  .state .word { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .state .word i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .state .doing { font-size: 13.5px; color: var(--sub); margin-top: 2px; }
+  .c-running { color: var(--ok); } .c-paused { color: var(--sub); } .c-needs_attention { color: var(--warn); } .c-stopped, .c-offline { color: var(--bad); }
+  nav { padding: 8px 12px; flex: 1; overflow: auto; }
+  nav a { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; margin-bottom: 2px; color: var(--ink-2); text-decoration: none; font-size: 15px; font-weight: 500; border-radius: 6px; }
+  nav a:hover { background: var(--hover); color: var(--ink); }
+  nav a.on { background: var(--sel); color: var(--accent); font-weight: 600; }
+  nav a .count { font-size: 12.5px; font-weight: 500; color: var(--sub); }
+  nav a .count:empty { display: none; }
+  nav a .count.bad { color: var(--bad); font-weight: 600; }
+  .side-foot { border-top: 1px solid var(--line); padding: 16px 20px 20px; }
+  .clock .t { font: 600 22px/1.1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .clock .m { font-size: 13.5px; color: var(--sub); margin: 2px 0 14px; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .controls button { width: 100%; justify-content: center; }
+
+  /* ---------- buttons, inputs ---------- */
+  button { font: 500 14.5px var(--sans); cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); height: 36px; padding: 0 14px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--shadow); transition: background .12s, border-color .12s; }
+  button:hover { background: var(--hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { color: var(--bad); }
+  button.small { height: 30px; font-size: 13.5px; padding: 0 10px; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 0; height: auto; box-shadow: none; }
+  button.link:hover { text-decoration: underline; background: none; }
+  input, select, textarea { font: 15px var(--sans); height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+  textarea { height: auto; padding: 9px 12px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 70, 229, .15); }
+
+  /* ---------- main ---------- */
+  main { min-width: 0; padding: 32px 40px 60px; max-width: 1560px; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 24px; }
+  .page-head h2 { font: 600 26px/1.25 var(--sans); margin: 0; letter-spacing: -.015em; }
+  .page-head p { margin: 4px 0 0; color: var(--sub); font-size: 15px; }
+  h3.section { font: 600 17px/1.3 var(--sans); margin: 32px 0 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+  .pad { padding: 20px 24px; }
+
+  /* alerts */
+  .issues { display: grid; gap: 10px; margin-bottom: 24px; }
+  .issue { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--r); padding: 12px 16px; font-size: 15px; color: #78350f; }
+  .issue.bad { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+  .issue b { font-weight: 600; }
+  .allgood { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--r); padding: 12px 16px; margin-bottom: 24px; font-size: 15px; color: #14532d; }
+
+  /* metric cards */
+  .ledger { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; background: none; border: 0; box-shadow: none; }
+  .ledger > div { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; min-width: 0; box-shadow: var(--shadow); }
+  .ledger h4 { font: 500 14px var(--sans); color: var(--sub); margin: 0 0 6px; }
+  .figure { font: 600 36px/1.15 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--ink); }
+  .figure small { font-size: 15px; font-weight: 400; color: var(--sub); letter-spacing: 0; margin-left: 6px; }
+  .figure.text { font-size: 24px; line-height: 1.3; }
+  .bar { display: flex; height: 6px; background: var(--line-2); margin: 16px 0 14px; position: relative; border-radius: 3px; }
+  .bar span { height: 100%; }
+  .bar span:first-child { border-radius: 3px 0 0 3px; }
+  .bar .limit { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink-2); border-radius: 1px; }
+  .rows { display: grid; gap: 6px; font-size: 14px; }
+  .rows div { display: flex; justify-content: space-between; gap: 12px; }
+  .rows .k { color: var(--sub); display: flex; align-items: center; gap: 8px; }
+  .rows .k i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .rows .v { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .list { display: grid; overflow: hidden; }
+  .list > div { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--line-2); align-items: baseline; font-size: 15px; }
+  .list > div:last-child { border-bottom: 0; }
+  .list .when { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .list .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* tables */
+  .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .filter { display: inline-flex; background: var(--hover); border-radius: 7px; padding: 3px; gap: 2px; }
+  .filter button { border: 0; height: 30px; padding: 0 12px; background: transparent; box-shadow: none; color: var(--sub); font-weight: 500; }
+  .filter button:hover { background: transparent; color: var(--ink); }
+  .filter button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+  .table { overflow: auto; border-radius: var(--r); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  thead th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-weight: 500; font-size: 13.5px; color: var(--sub); padding: 11px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
+  tbody td { padding: 13px 16px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--panel-2); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .wrap { word-break: break-word; }
+  .empty { padding: 40px; text-align: center; color: var(--sub); }
+  .s-ok, .s-bad, .s-warn, .s-mute, .s-info { display: inline-flex; align-items: center; gap: 7px; font-weight: 500; white-space: nowrap; color: var(--ink-2); }
+  .s-ok::before, .s-bad::before, .s-warn::before, .s-mute::before, .s-info::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+  .s-ok::before { background: var(--ok); } .s-bad::before { background: var(--bad); } .s-warn::before { background: var(--warn); }
+  .s-mute::before { background: var(--mute); } .s-info::before { background: var(--accent); }
+  .tag { font-size: 12.5px; color: var(--sub); border: 1px solid var(--line); padding: 0 7px; border-radius: 4px; white-space: nowrap; }
+  .rname { font-weight: 500; }
+  .rid { color: var(--faint); font: 12.5px var(--mono); }
+  .views { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .switch { position: relative; width: 36px; height: 20px; display: inline-block; vertical-align: middle; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #d1d5db; border-radius: 10px; cursor: pointer; transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(16px); }
+
+  /* reports: list + editor */
+  .split { display: grid; grid-template-columns: 40% 1fr; gap: 20px; height: calc(100vh - 300px); min-height: 520px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--shadow); }
+  .pane-head { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .pane-body { overflow: auto; flex: 1; min-height: 0; }
+  .rgroup-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 9px 16px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+  .rgroup-head h4 { font: 600 14px var(--sans); margin: 0; flex: 1; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+  .rgroup-head h4::after { content: ""; order: -1; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--accent)); }
+  .rgroup-head .meta { font-size: 13px; color: var(--sub); }
+  .rgroup-head button { height: 26px; font-size: 12.5px; padding: 0 9px; box-shadow: none; }
+  .ritem { display: grid; grid-template-columns: 44px 1fr auto 10px; gap: 12px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--line-2); cursor: pointer; position: relative; }
+  .ritem:hover { background: var(--panel-2); }
+  .ritem.sel { background: var(--sel); }
+  .ritem.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .ritem .nm { font-weight: 500; font-size: 15px; line-height: 1.35; }
+  .ritem .sub { font-size: 13px; color: var(--sub); }
+  .ritem.off .nm { color: var(--sub); }
+  .ritem .pd { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ritem .mark { width: 8px; height: 8px; border-radius: 50%; }
+  .mk-ok { background: var(--ok); } .mk-bad { background: var(--bad); } .mk-warn { background: var(--warn); } .mk-none { background: #e5e7eb; }
+  #tip { position: fixed; z-index: 60; max-width: 380px; background: #111827; color: #f9fafb; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; line-height: 1.5; pointer-events: none; display: none; box-shadow: 0 8px 20px rgba(16,24,40,.18); }
+  #tip b { display: block; margin-bottom: 2px; font-weight: 600; }
+  .editor { padding: 0; }
+  .ehead { padding: 24px 28px 20px; border-bottom: 1px solid var(--line); }
+  .ehead .cat { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--sub); margin-bottom: 6px; }
+  .ehead .cat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--accent)); }
+  .editor h3.title { font: 600 22px/1.3 var(--sans); margin: 0; letter-spacing: -.01em; }
+  .editor .ident { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 10px; font-size: 13.5px; color: var(--sub); }
+  .editor .ident a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .editor .ident a:hover { text-decoration: underline; }
+  .editor .desc { font-size: 15px; color: var(--ink-2); margin: 0; max-width: 860px; }
+  .ebody { padding: 20px 28px 0; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 28px; }
+  .facts > div { padding: 12px 16px; border-right: 1px solid var(--line); }
+  .facts > div:last-child { border-right: 0; }
+  .facts .k { font-size: 13px; color: var(--sub); }
+  .facts .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; display: flex; align-items: center; }
+  .eblock { margin-bottom: 28px; }
+  .eblock h4 { font: 600 15px var(--sans); margin: 0 0 14px; }
+  .egrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  .ef label { display: block; font-weight: 500; font-size: 14px; margin-bottom: 6px; color: var(--ink-2); }
+  .ef input, .ef select, .ef textarea { width: 100%; }
+  .ef textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
+  .ef.full { grid-column: 1 / -1; }
+  .ef .hint, .hint { font-size: 13px; color: var(--sub); margin-top: 6px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { display: inline-flex; gap: 8px; align-items: center; font-size: 14.5px; cursor: pointer; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: var(--shadow); }
+  .checks label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .checks input { width: 15px; height: 15px; accent-color: var(--accent); box-shadow: none; }
+  .checks label.dis { color: var(--faint); cursor: default; background: var(--panel-2); box-shadow: none; }
+  .efoot { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 12px 28px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .efoot .pv { margin-left: auto; font-size: 14px; color: var(--sub); }
+  .efoot .pv b { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+  .dirty { color: var(--warn); font-weight: 500; font-size: 14px; }
+
+  /* settings */
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; }
+  .form h3.section { font: 600 15px var(--sans); margin: 24px 0 4px; }
+  .form .field { padding: 14px 0; border-bottom: 1px solid var(--line-2); display: grid; grid-template-columns: 1fr 220px; gap: 16px; align-items: center; }
+  .form .field label { font-size: 15px; color: var(--ink); }
+  .form .field label small { display: block; color: var(--faint); font-size: 12px; font-family: var(--mono); }
+  .form .field input, .form .field select { width: 100%; }
+  .form .field.changed input, .form .field.changed select { border-color: var(--warn); }
+  .form .wide { grid-column: 1 / -1; grid-template-columns: 1fr 2fr; }
+  .savebar { display: flex; gap: 10px; align-items: center; margin-top: 24px; }
+
+  /* dialogs, toasts */
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; width: 520px; max-width: 94vw; background: var(--panel); color: var(--ink); box-shadow: 0 20px 40px rgba(16,24,40,.18); }
+  dialog::backdrop { background: rgba(17, 24, 39, .4); }
+  .dh { padding: 22px 24px 0; }
+  .dh h3 { font: 600 18px/1.3 var(--sans); margin: 0; }
+  .db { padding: 4px 24px 0; }
+  .df { padding: 22px 24px 20px; display: flex; justify-content: flex-end; gap: 10px; }
+  #toasts { position: fixed; right: 24px; bottom: 24px; display: grid; gap: 8px; z-index: 50; }
+  .toast { background: #111827; color: #f9fafb; padding: 11px 16px; border-radius: 8px; font-size: 14.5px; max-width: 420px; box-shadow: 0 8px 20px rgba(16,24,40,.18); }
+  .toast.err { background: #b91c1c; }
+  .legend b { font-size: 18px; line-height: 1; vertical-align: -2px; margin-right: 2px; }
+
+
+  /* ===== polish layer ===== */
+  body { font-size: 15px; background: #f7f8fa; }
+  .ico { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  aside { background: #fcfcfd; }
+  .brand { padding: 22px 20px 20px; }
+  .brand .sq { width: 36px; height: 36px; border-radius: 10px; background: #4f46e5; box-shadow: 0 2px 6px rgba(79,70,229,.25); }
+  .brand h1 { font-size: 16px; }
+  .navlabel { font-size: 12px; font-weight: 600; color: var(--faint); padding: 14px 24px 6px; letter-spacing: .02em; }
+  nav { padding: 0 12px; }
+  nav a { gap: 12px; justify-content: flex-start; padding: 9px 12px; color: #4b5563; }
+  nav a .ico { color: #9ca3af; }
+  nav a:hover .ico { color: var(--ink-2); }
+  nav a.on .ico { color: var(--accent); }
+  nav a .count { margin-left: auto; min-width: 22px; text-align: center; background: #f2f4f7; color: #475467; border-radius: 10px; padding: 0 7px; line-height: 20px; font-size: 12px; font-weight: 600; }
+  nav a.on .count { background: #e0e7ff; color: var(--accent); }
+  nav a .count.bad { background: #fee4e2; color: #b42318; }
+  .side-foot { border-top: 0; padding: 16px; }
+  .quota-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--panel); box-shadow: var(--shadow); }
+  .quota-card .k { font-size: 13px; color: var(--sub); display: flex; justify-content: space-between; }
+  .quota-card .v { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+  .quota-card .v small { font-size: 13px; color: var(--sub); font-weight: 400; }
+  .quota-card .bar { margin: 0; height: 6px; }
+
+  main { padding: 0 0 60px; max-width: none; }
+  .topbar { position: sticky; top: 0; z-index: 10; height: 68px; background: #ffffff; border-bottom: 1px solid var(--line);
+            display: flex; align-items: center; gap: 14px; padding: 0 40px; }
+  .topbar .doing { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 14.5px; min-width: 0; }
+  .topbar .doing span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .spacer { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 17px; font-size: 14px; color: var(--ink-2); background: var(--panel); white-space: nowrap; }
+  .chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 600; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.c-running { background: #ecfdf3; color: #067647; } .pill.c-paused { background: #f2f4f7; color: #475467; }
+  .pill.c-needs_attention { background: #fffaeb; color: #b54708; } .pill.c-stopped, .pill.c-offline { background: #fef3f2; color: #b42318; }
+  .topbar button { gap: 8px; }
+  .content { padding: 32px 40px 0; max-width: 1560px; }
+  .page-head h2 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
+  .page-head p { font-size: 15px; }
+
+  /* metric cards */
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; box-shadow: 0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.03); min-width: 0; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .card-top h4 { font: 500 14px var(--sans); color: var(--sub); margin: 6px 0 0; }
+  .tile { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+  .tile .ico { width: 20px; height: 20px; }
+  .t-indigo { background: #eef2ff; color: #4f46e5; } .t-green { background: #ecfdf3; color: #079455; }
+  .t-violet { background: #f4f3ff; color: #6938ef; } .t-amber { background: #fffaeb; color: #dc6803; }
+  .card .figure { font-size: 34px; font-weight: 600; }
+  .card .bar { margin: 14px 0 14px; }
+  .card .rows { font-size: 13.5px; }
+  .ov-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
+  .card-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px 0; }
+  .card-h h3 { font: 600 16px var(--sans); margin: 0; }
+  .card-h .muted { font-size: 13.5px; }
+  .chart-legend { display: flex; gap: 16px; font-size: 13px; color: var(--sub); }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .chart-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  #hourChart { padding: 10px 14px 14px; }
+  .panel.card { padding: 0; }
+  .panel.card .list > div { padding: 13px 22px; }
+  .list .when { color: var(--ink); }
+  .ov-files { margin-top: 20px; }
+  .issue, .allgood { border-radius: 12px; padding: 14px 18px; display: flex; align-items: center; gap: 14px; }
+  .issue > span, .allgood > span { flex: 1; }
+  .issue .ico, .allgood .ico { width: 20px; height: 20px; }
+
+
+  /* ===== colour accents (both themes) ===== */
+  :root { --chart-grid: #eef0f3; --chart-label: #98a2b3; --chart-todo: #e0e7ff; --chart-skip: #d0d5dd; --chart-done: #4f46e5; --chart-bad: #f04438; }
+  .card { position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--cc, transparent); }
+  .cards .card:nth-child(1) { --cc: #6366f1; } .cards .card:nth-child(2) { --cc: #12b76a; }
+  .cards .card:nth-child(3) { --cc: #7a5af8; } .cards .card:nth-child(4) { --cc: #f79009; }
+  .cards .card .figure { color: var(--cc); }
+  .cards .card:nth-child(4) .figure { color: var(--ink); }
+  .ehead { border-top: 3px solid var(--c, var(--accent)); }
+  .rgroup-head h4::after { width: 10px; height: 10px; border-radius: 3px; }
+  .ritem.sel::before { background: var(--c, var(--accent)); }
+  .theme-btn { width: 36px; padding: 0; justify-content: center; }
+  .theme-btn .sun { display: none; }
+  [data-theme="dark"] .theme-btn .sun { display: block; }
+  [data-theme="dark"] .theme-btn .moon { display: none; }
+
+  /* ===== dark theme ===== */
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e1015; --panel: #161920; --panel-2: #1b1f27; --hover: #222631; --sel: #23284a;
+    --ink: #e7e9ef; --ink-2: #c4c9d4; --sub: #8a92a3; --faint: #697184;
+    --line: #2a2f3a; --line-2: #22262f;
+    --accent: #818cf8; --accent-hover: #6366f1; --accent-soft: #252a4d;
+    --ok: #32d583; --bad: #f97066; --warn: #fdb022; --mute: #6b7384;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --chart-grid: #232833; --chart-label: #6b7384; --chart-todo: #2c3158; --chart-skip: #3a4050; --chart-done: #818cf8; --chart-bad: #f97066;
+  }
+  [data-theme="dark"] body { background: var(--bg); }
+  [data-theme="dark"] aside { background: #12141a; }
+  [data-theme="dark"] .topbar { background: #12141a; }
+  [data-theme="dark"] nav a { color: var(--ink-2); }
+  [data-theme="dark"] nav a .count { background: #242935; color: var(--ink-2); }
+  [data-theme="dark"] nav a.on .count { background: #2e3463; color: #c7cbff; }
+  [data-theme="dark"] nav a .count.bad { background: #4a1f1c; color: #fda29b; }
+  [data-theme="dark"] .pill.c-running { background: #0f2e21; color: #6ce9a6; }
+  [data-theme="dark"] .pill.c-paused { background: #242935; color: #c4c9d4; }
+  [data-theme="dark"] .pill.c-needs_attention { background: #3a2a0c; color: #fec84b; }
+  [data-theme="dark"] .pill.c-stopped, [data-theme="dark"] .pill.c-offline { background: #3a1714; color: #fda29b; }
+  [data-theme="dark"] .t-indigo { background: #252a4d; color: #a4abfb; } [data-theme="dark"] .t-green { background: #0f2e21; color: #6ce9a6; }
+  [data-theme="dark"] .t-violet { background: #2a2350; color: #bdb4fe; } [data-theme="dark"] .t-amber { background: #3a2a0c; color: #fec84b; }
+  [data-theme="dark"] .issue { background: #2b2210; border-color: #5c4511; color: #fedf89; }
+  [data-theme="dark"] .issue.bad { background: #2d1513; border-color: #5f2420; color: #fecdca; }
+  [data-theme="dark"] .allgood { background: #0f2419; border-color: #1f5136; color: #a6f4c5; }
+  [data-theme="dark"] .switch span { background: #3a4050; }
+  [data-theme="dark"] .filter { background: #20242e; }
+  [data-theme="dark"] .filter button.on { background: #2c313d; color: var(--ink); }
+  [data-theme="dark"] thead th { background: #1b1f27; }
+  [data-theme="dark"] .bar { background: #262b36; }
+  [data-theme="dark"] .bar .limit { background: var(--ink-2); }
+  [data-theme="dark"] .mk-none { background: #3a4050; }
+  [data-theme="dark"] .checks label:has(input:checked) { background: #252a4d; color: #c7cbff; }
+  [data-theme="dark"] #tip, [data-theme="dark"] .toast { background: #e7e9ef; color: #111827; }
+  [data-theme="dark"] .cards .card:nth-child(1) { --cc: #818cf8; } [data-theme="dark"] .cards .card:nth-child(2) { --cc: #32d583; }
+  [data-theme="dark"] .cards .card:nth-child(3) { --cc: #9b8afb; } [data-theme="dark"] .cards .card:nth-child(4) { --cc: #fdb022; }
+  [data-theme="dark"] dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  [data-theme="dark"] .brand .sq { box-shadow: none; }
+
+  @media (max-width: 1250px) { .cards { grid-template-columns: 1fr 1fr; } .ov-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 1250px) { .ledger { grid-template-columns: 1fr 1fr; } .cols, .form { grid-template-columns: 1fr; } .split { grid-template-columns: 1fr; height: auto; } .pane { max-height: 70vh; } }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr; } aside { position: static; height: auto; } main { padding: 20px; } }
+  /* ---------- symbol search, watchlists, templates, add report ---------- */
+  .pad { padding: 16px 18px; }
+  .tgroup h4 { margin: 18px 0 8px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); }
+  .titem { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-bottom: 8px; }
+  .titem.na { background: var(--panel-2); color: var(--faint); }
+  .titem .tn { font-weight: 600; } .titem .td { font-size: 13.5px; color: var(--sub); }
+  .titem input[type=checkbox] { width: 17px; height: 17px; margin-top: 3px; accent-color: var(--accent); }
+  .symcard { display: flex; gap: 16px; align-items: center; padding: 16px 18px; }
+  .symcard .big { font-size: 26px; font-weight: 700; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .qbox { padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--ink-2); font-size: 14.5px; }
+  .qbox.bad { background: #fef3f2; color: #b42318; }
+  .mtable { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .mtable th { text-align: left; font-weight: 600; color: var(--sub); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .mtable td { padding: 7px 8px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+  .steprow { display: grid; grid-template-columns: 150px 1fr 1fr 70px 76px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .steprow input, .steprow select { width: 100%; }
+  .steprow input[type=checkbox] { width: auto; height: auto; box-shadow: none; }
+  .prevshot { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; margin-top: 10px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 14.5px; }
+  .kv div:nth-child(odd) { color: var(--sub); }
+  /* ===================== visual polish: ambient backdrop, glass, depth, motion ===================== */
+  :root {
+    --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #6366f1 100%);
+    --glass: rgba(255, 255, 255, .72); --glass-brd: rgba(255, 255, 255, .55); --ring: rgba(99, 102, 241, .32);
+  }
+  [data-theme="dark"] {
+    --accent-grad: linear-gradient(135deg, #818cf8 0%, #a78bfa 52%, #818cf8 100%);
+    --glass: rgba(20, 23, 30, .62); --glass-brd: rgba(255, 255, 255, .06); --ring: rgba(129, 140, 248, .40);
+  }
+  /* soft aurora, fixed behind everything; strongest in the margins so dense data stays crisp */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(44vw 44vw at 10% -10%, rgba(99, 102, 241, .17), transparent 60%),
+      radial-gradient(40vw 40vw at 102% 2%, rgba(139, 92, 246, .14), transparent 55%),
+      radial-gradient(46vw 46vw at 88% 110%, rgba(20, 184, 166, .11), transparent 60%),
+      radial-gradient(40vw 40vw at -5% 105%, rgba(79, 70, 229, .10), transparent 60%);
+  }
+  [data-theme="dark"] body::before {
+    background:
+      radial-gradient(44vw 44vw at 10% -10%, rgba(99, 102, 241, .24), transparent 60%),
+      radial-gradient(40vw 40vw at 102% 2%, rgba(139, 92, 246, .18), transparent 55%),
+      radial-gradient(46vw 46vw at 88% 110%, rgba(20, 184, 166, .13), transparent 60%),
+      radial-gradient(40vw 40vw at -5% 105%, rgba(129, 140, 248, .13), transparent 60%);
+  }
+  /* frosted-glass sidebar and top bar */
+  aside, .topbar {
+    background: var(--glass) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  }
+  aside { border-right: 1px solid var(--glass-brd); }
+  .topbar { border-bottom: 1px solid var(--glass-brd); }
+  /* brand mark: gradient + soft glow */
+  .brand .sq { background: var(--accent-grad); box-shadow: 0 6px 16px -5px var(--ring), inset 0 1px 0 rgba(255, 255, 255, .35); }
+  /* nav: gentle slide on hover, gradient rail when active */
+  nav a { transition: background .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease; }
+  nav a:hover { transform: translateX(2px); }
+  nav a.on { background: linear-gradient(90deg, var(--accent-soft), transparent 92%); box-shadow: inset 2px 0 0 var(--accent); }
+  /* cards and panels: smooth depth, hover lift, gradient top accent, quota sheen */
+  .card, .panel, button { transition: background .15s, border-color .18s, box-shadow .22s ease, transform .12s ease, filter .15s; }
+  .card::before { background: linear-gradient(90deg, var(--cc, transparent), transparent 170%); }
+  .cards .card:hover, .panel.card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 32px -14px rgba(16, 24, 40, .24), 0 4px 10px -5px rgba(16, 24, 40, .10);
+  }
+  [data-theme="dark"] .cards .card:hover, [data-theme="dark"] .panel.card:hover { box-shadow: 0 18px 36px -14px rgba(0, 0, 0, .62); }
+  .quota-card { background: linear-gradient(158deg, var(--accent-soft), var(--panel) 75%); }
+  /* primary buttons: gradient + glow + press feedback */
+  button.primary { background: var(--accent-grad); border: 0; box-shadow: 0 4px 14px -5px var(--ring), inset 0 1px 0 rgba(255, 255, 255, .22); }
+  button.primary:hover { background: var(--accent-grad); filter: brightness(1.07); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  /* status dot: soft pulse while live */
+  .pill.c-running i, .pill.c-needs_attention i { animation: dotpulse 2.4s ease-out infinite; }
+  @keyframes dotpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  /* refined focus ring, content rise, toast float */
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px var(--ring); }
+  main section[data-page] { animation: rise .32s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .toast { animation: toastin .24s ease both; }
+  @keyframes toastin { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6H21"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z"/></symbol>
+</svg>
+<aside>
+  <div class="brand">
+    <div class="sq"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 19v-7M10 19V6M15 19v-6M20 19V9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+    <div><h1>Barchart Collector</h1><div class="sub">GCIP data acquisition</div></div>
+  </div>
+  <div class="navlabel">Monitor</div>
+  <nav id="nav">
+    <a href="#overview" data-page="overview"><svg class="ico"><use href="#i-grid"/></svg>Overview <span class="count" id="n-overview"></span></a>
+    <a href="#schedule" data-page="schedule"><svg class="ico"><use href="#i-cal"/></svg>Today's schedule <span class="count" id="n-schedule"></span></a>
+    <a href="#activity" data-page="activity"><svg class="ico"><use href="#i-pulse"/></svg>Activity <span class="count" id="n-activity"></span></a>
+    <a href="#files" data-page="files"><svg class="ico"><use href="#i-file"/></svg>Files <span class="count" id="n-files"></span></a>
+    <div class="navlabel" style="padding-left:12px">Configure</div>
+    <a href="#reports" data-page="reports"><svg class="ico"><use href="#i-list"/></svg>Reports <span class="count" id="n-reports"></span></a>
+    <a href="#symbols" data-page="symbols"><svg class="ico"><use href="#i-search"/></svg>Symbol search</a>
+    <a href="#watchlists" data-page="watchlists"><svg class="ico"><use href="#i-star"/></svg>Watchlists <span class="count" id="n-watchlists"></span></a>
+    <a href="#templates" data-page="templates"><svg class="ico"><use href="#i-layers"/></svg>Templates <span class="count" id="n-templates"></span></a>
+    <a href="#addreport" data-page="addreport"><svg class="ico"><use href="#i-plus"/></svg>Add new report</a>
+    <a href="#settings" data-page="settings"><svg class="ico"><use href="#i-gear"/></svg>Settings <span class="count" id="n-settings"></span></a>
+  </nav>
+  <div class="side-foot">
+    <div class="quota-card">
+      <div class="k"><span>Downloads left today</span><span id="sideQDay"></span></div>
+      <div class="v" id="sideQ">–</div>
+      <div class="bar" id="sideQBar"></div>
+    </div>
+    <div class="muted" id="sideRes" style="font-size:12.5px;margin-top:10px;line-height:1.4"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="topbar">
+    <div class="doing"><svg class="ico" style="color:var(--faint)"><use href="#i-bolt"/></svg><span id="current">–</span></div>
+    <span class="spacer"></span>
+    <button class="theme-btn" onclick="toggleTheme()" title="Switch light / dark mode"><svg class="ico moon"><use href="#i-moon"/></svg><svg class="ico sun"><use href="#i-sun"/></svg></button>
+    <span class="chip"><svg class="ico" style="width:16px;height:16px;color:var(--faint)"><use href="#i-clock"/></svg><b id="clockTime">--:--</b><span id="clockMarket"></span></span>
+    <span class="pill c-offline" id="status"><i></i><span id="statusText">Connecting</span></span>
+    <button id="btnPause" onclick="control('pause')"><svg class="ico" style="width:16px;height:16px"><use href="#i-pause"/></svg>Pause</button>
+    <button id="btnResume" class="primary" onclick="control('resume')"><svg class="ico" style="width:16px;height:16px;fill:currentColor"><use href="#i-play"/></svg>Resume</button>
+    <button onclick="confirmRestart()" title="Restart the collector"><svg class="ico" style="width:16px;height:16px"><use href="#i-rotate"/></svg>Restart</button>
+    <button class="danger" onclick="confirmStop()" title="Stop the collector"><svg class="ico" style="width:16px;height:16px"><use href="#i-stop"/></svg>Stop</button>
+  </div>
+  <div class="content">
+  <!-- ================= OVERVIEW ================= -->
+  <section data-page="overview">
+    <div class="page-head"><div><h2>Overview</h2><p><span id="ovDate"></span> · <span id="qDay"></span></p></div></div>
+    <div id="issues" class="issues"></div>
+    <div id="allgood" class="allgood" hidden><svg class="ico"><use href="#i-check"/></svg><span>Everything is running normally. No action needed.</span></div>
+    <div class="cards">
+      <div class="card">
+        <div class="card-top"><h4>Downloads remaining</h4><span class="tile t-indigo"><svg class="ico"><use href="#i-down"/></svg></span></div>
+        <div class="figure" id="qRemaining">–</div>
+        <div class="bar" id="qBar"></div>
+        <div class="rows" id="qRows"></div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Files collected today</h4><span class="tile t-green"><svg class="ico"><use href="#i-check"/></svg></span></div>
+        <div class="figure" id="cSuccess">0</div>
+        <div class="bar" id="cBar"></div>
+        <div class="rows">
+          <div><span class="k"><i style="background:var(--bad)"></i>Failed</span><span class="v" id="cFailed">0</span></div>
+          <div><span class="k"><i style="background:var(--warn)"></i>Quarantined</span><span class="v" id="cQuar">0</span></div>
+          <div><span class="k"><i style="background:var(--mute)"></i>Skipped</span><span class="v" id="cSkip">0</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Planned for today</h4><span class="tile t-violet"><svg class="ico"><use href="#i-cal"/></svg></span></div>
+        <div class="figure" id="pPlanned">–</div>
+        <div class="bar" id="pBar"></div>
+        <div class="rows">
+          <div><span class="k">Reports switched on</span><span class="v" id="pOn">–</span></div>
+          <div><span class="k">Scheduled limit</span><span class="v" id="pLimit">–</span></div>
+          <div><span class="k" id="pRoomLabel">Spare</span><span class="v" id="pRoom">–</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Next collection</h4><span class="tile t-amber"><svg class="ico"><use href="#i-clock"/></svg></span></div>
+        <div class="figure" style="font-size:28px" id="nextTime">–</div>
+        <div style="font-size:15px;margin-top:10px;font-weight:500" id="nextName"></div>
+        <div class="muted" id="nextIn" style="margin-top:4px"></div>
+      </div>
+    </div>
+    <div class="ov-grid">
+      <div class="panel card">
+        <div class="card-h"><h3>Collections by hour</h3>
+          <div class="chart-legend"><span><i style="background:var(--chart-done)"></i>Collected</span><span><i style="background:var(--chart-bad)"></i>Failed</span><span><i style="background:var(--chart-skip)"></i>Missed or skipped</span><span><i style="background:var(--chart-todo)"></i>Still to come</span></div></div>
+        <div id="hourChart"></div>
+      </div>
+      <div class="panel card">
+        <div class="card-h"><h3>Coming up</h3><button class="link" style="font-size:14px" onclick="go('schedule')">Full schedule</button></div>
+        <div class="list" id="nextList" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="panel card ov-files">
+      <div class="card-h"><h3>Latest files</h3><button class="link" style="font-size:14px" onclick="go('files')">See all files</button></div>
+      <div class="list" id="latestFiles" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ================= SCHEDULE ================= -->
+  <section data-page="schedule" hidden>
+    <div class="page-head"><div><h2>Today's schedule</h2><p>Every planned collection today, in market (Eastern) time. Hover a dot for details.</p></div></div>
+    <div class="toolbar legend" style="gap:22px;font-size:15px;color:var(--ink-2)">
+      <span><b style="color:var(--ok)">●</b> Collected</span><span><b style="color:var(--bad)">●</b> Failed</span>
+      <span><b style="color:var(--accent)">●</b> In progress</span><span><b style="color:var(--mute)">●</b> Skipped</span>
+      <span><b style="color:var(--accent-2)">○</b> Upcoming</span><span><b style="color:var(--mute)">◌</b> Missed</span>
+    </div>
+    <div class="panel pad"><div id="timeline"></div></div>
+  </section>
+
+  <!-- ================= ACTIVITY ================= -->
+  <section data-page="activity" hidden>
+    <div class="page-head"><div><h2>Activity</h2><p>Every download attempt and the collector's log.</p></div></div>
+    <div class="toolbar">
+      <div class="filter" id="actFilter">
+        <button class="on" data-f="">All</button><button data-f="SUCCESS">Collected</button><button data-f="FAILED,QUARANTINED">Problems</button>
+        <button data-f="SKIPPED">Skipped</button><button data-f="PENDING,RESERVED,RUNNING,VALIDATING">Waiting</button><button data-f="LOG">Log</button>
+      </div>
+    </div>
+    <div class="panel table" id="activityTable"></div>
+  </section>
+
+  <!-- ================= FILES ================= -->
+  <section data-page="files" hidden>
+    <div class="page-head"><div><h2>Files</h2><p>Saved to <code id="dataRoot"></code></p></div></div>
+    <div class="toolbar"><input id="fileSearch" placeholder="Search by report or file name" style="width:340px" oninput="renderFiles()"></div>
+    <div class="panel table" id="filesTable"></div>
+  </section>
+
+  <!-- ================= REPORTS ================= -->
+  <section data-page="reports" hidden>
+    <div class="page-head"><div><h2>Reports</h2><p>Select a report on the left to see and change its settings on the right.</p></div>
+      <div style="text-align:right"><div class="muted">Planned downloads on a trading day</div><div style="font-size:24px;font-weight:600" id="bPlanned">–</div></div></div>
+    <div class="bar" id="bBar" style="margin:-8px 0 6px"></div>
+    <div class="muted" id="bText" style="margin-bottom:16px"></div>
+    <div class="split">
+      <div class="pane">
+        <div class="pane-head">
+          <input id="repSearch" placeholder="Search reports" style="flex:1;min-width:150px" oninput="renderList()">
+          <div class="filter" id="repFilter"><button class="on" data-f="all">All</button><button data-f="on">On</button><button data-f="off">Off</button></div>
+        </div>
+        <div class="pane-body" id="rlist"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-body" id="editorBody"><div class="empty">Select a report on the left.</div></div>
+        <div class="efoot" id="efoot" hidden>
+          <button class="primary" id="eSave" onclick="saveReport()" disabled>Save changes</button>
+          <button id="eDiscard" onclick="discardReport()" disabled>Discard</button>
+          <span class="dirty" id="eDirty"></span>
+          <span class="pv" id="ePreview"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SYMBOL SEARCH (scope 3, 6, 10) ================= -->
+  <section data-page="symbols" hidden>
+    <div class="page-head"><div><h2>Symbol search</h2><p>Find any stock, ETF, index, future, currency or crypto on Barchart, pick its reports, then download them now or schedule them. Looking up a symbol uses no downloads.</p></div></div>
+    <div class="panel pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="symQ" placeholder="Symbol, e.g. SPY, VIX, TLT, NVDA, ESZ26, ^EURUSD" style="flex:1;min-width:260px;font-size:17px" onkeydown="if(event.key==='Enter')symSearch()">
+      <button class="primary" onclick="symSearch()"><svg class="ico" style="width:16px;height:16px"><use href="#i-search"/></svg>Search</button>
+      <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="symRefresh"> look up again on Barchart</label>
+    </div>
+    <div id="symResult" style="margin-top:18px"></div>
+  </section>
+
+  <!-- ================= WATCHLISTS (scope 7) ================= -->
+  <section data-page="watchlists" hidden>
+    <div class="page-head"><div><h2>Watchlists</h2><p>Groups of symbols with report templates and schedules applied to all of them. Paste symbols, import a CSV (including scanner lists from GCIP), switch members on or off, and download in bulk.</p></div></div>
+    <div class="split">
+      <div class="pane">
+        <div class="pane-head"><input id="wlNew" placeholder="New watchlist name" style="flex:1" onkeydown="if(event.key==='Enter')wlCreate()"><button class="primary" onclick="wlCreate()">Create</button></div>
+        <div class="pane-body" id="wlList"></div>
+      </div>
+      <div class="pane"><div class="pane-body" id="wlBody"><div class="empty">Select or create a watchlist.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ================= TEMPLATES (scope 7) ================= -->
+  <section data-page="templates" hidden>
+    <div class="page-head"><div><h2>Report templates</h2><p>One recipe, any symbol. A template is offered for a symbol when Barchart has its page for that symbol. Saved to <code>config/templates.yaml</code>.</p></div>
+      <button class="primary" onclick="tplEdit(null)"><svg class="ico" style="width:16px;height:16px"><use href="#i-plus"/></svg>New template</button></div>
+    <div class="split">
+      <div class="pane"><div class="pane-body" id="tplList"></div></div>
+      <div class="pane"><div class="pane-body" id="tplBody"><div class="empty">Select a template to see or change it.</div></div></div>
+    </div>
+  </section>
+
+  <!-- ================= ADD NEW REPORT (scope 8) ================= -->
+  <section data-page="addreport" hidden>
+    <div class="page-head"><div><h2>Add new report</h2><p>Set up any Barchart page without changing source code: its address, the steps to prepare it, what to collect (original CSV, text and tables, or a screenshot) and when.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        <select id="arLoad" onchange="arLoad(this.value)"><option value="">Edit an existing custom report…</option></select>
+        <button onclick="arImport()">Import YAML</button><button onclick="arNew()">Start new</button></div></div>
+    <div class="split" style="grid-template-columns: minmax(0,1.1fr) minmax(0,1fr)">
+      <div class="pane"><div class="pane-body" id="arForm"></div>
+        <div class="efoot"><button class="primary" id="arSave" onclick="arSave(false)">Save report</button><button onclick="arSave(true)">Save and test now</button><button onclick="arPreview()">Preview page</button>
+          <span class="pv" id="arMsg"></span></div></div>
+      <div class="pane"><div class="pane-body" id="arPreviewBody"><div class="empty">Preview shows the page as the collector sees it after your steps, the dropdowns and tables it found, and the screenshot region. Previewing uses no downloads.</div></div></div>
+    </div>
+    <input type="file" id="arFile" accept=".yaml,.yml,.txt" hidden onchange="arImportFile(this)">
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section data-page="settings" hidden>
+    <div class="page-head"><div><h2>Settings</h2><p>Saved to <code id="setFile"></code>. Changes take effect after a restart.</p></div></div>
+    <div id="restartNote" class="issue" hidden><span><b>Settings changed.</b> Restart the collector to apply them.</span><button class="primary" onclick="confirmRestart()">Restart now</button></div>
+    <div class="panel pad"><div class="form" id="settingsForm"></div>
+      <div class="savebar"><button class="primary" id="saveSettings" onclick="saveSettings()" disabled>Save changes</button><button onclick="loadSettings()">Discard</button><span class="muted" id="saveMsg"></span></div>
+    </div>
+  </section>
+  </div>
+</main>
+
+<div id="tip"></div>
+
+<dialog id="confirmDlg">
+  <form method="dialog">
+    <div class="dh"><h3 id="cTitle"></h3></div>
+    <div class="db"><p id="cBody" style="margin:12px 0 0;font-size:16px;color:var(--ink-2);white-space:pre-line"></p></div>
+    <div class="df"><button value="no">Cancel</button><button value="yes" class="primary" id="cYes">Confirm</button></div>
+  </form>
+</dialog>
+<div id="toasts"></div>
+
+<script>
+const H = {"Content-Type": "application/json", "X-Collector": "1"};
+const TZ = "America/New_York";
+const CAT = {options: ["#4f46e5"], option_strategies: ["#8b5cf6"], stocks: ["#0d9488"], etfs: ["#0284c7"], sectors: ["#ea580c"],
+  indices: ["#6366f1"], futures: ["#ca8a04"], forex: ["#16a34a"], crypto: ["#db2777"], insiders: ["#dc2626"], technical: ["#64748b"]};
+const catStyle = k => `--c:${(CAT[k] || ["#4f46e5"])[0]}`;
+const groupTitle = k => (GROUPS.find(g => g[0] === k) || [k, k])[1];
+const GROUPS = [["symbols", "Symbol reports"], ["options", "Options"], ["option_strategies", "Option strategies"], ["stocks", "Stocks"], ["etfs", "ETFs"],
+  ["sectors", "Sectors and industries"], ["indices", "Market indices"], ["futures", "Futures and commodities"], ["forex", "Forex"],
+  ["crypto", "Crypto"], ["insiders", "Insiders and politicians"], ["technical", "Technical screens"]];
+let S = null, REPORTS = [], FILES = [], TODAY = null, SETTINGS = null, PAGE = "overview", ACT = "", REPF = "all";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (iso, o) => iso ? new Date(iso).toLocaleString("en-US", {timeZone: TZ, hourCycle: "h23", ...o}) : "";
+const hm = iso => fmt(iso, {hour: "2-digit", minute: "2-digit"});
+const hmCT = iso => iso ? new Date(iso).toLocaleString("en-US", {timeZone: "America/Chicago", hourCycle: "h23", hour: "2-digit", minute: "2-digit"}) : "";
+const dhm = iso => fmt(iso, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+const ymd = iso => fmt(iso, {year: "numeric", month: "2-digit", day: "2-digit"});
+const when = (iso, now) => ymd(iso) === ymd(now) ? hm(iso) : dhm(iso);
+const kb = n => n == null ? "" : (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const mins = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function send(method, url, body) {
+  const r = await fetch(url, {method, headers: H, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : r.statusText);
+  return j;
+}
+function toast(msg, err) { const el = document.createElement("div"); el.className = "toast" + (err ? " err" : ""); el.textContent = msg; $("toasts").appendChild(el); setTimeout(() => el.remove(), 5000); }
+function ask(title, body, yes = "Confirm") {
+  return new Promise(res => {
+    $("cTitle").textContent = title; $("cBody").textContent = body; $("cYes").textContent = yes;
+    const d = $("confirmDlg"); d.returnValue = ""; d.showModal();
+    d.addEventListener("close", () => res(d.returnValue === "yes"), {once: true});
+  });
+}
+function table(head, rows, numCols = [], empty = "Nothing here yet.") {
+  if (!rows.length) return `<div class="empty">${empty}</div>`;
+  return "<table><thead><tr>" + head.map((h, i) => `<th class="${numCols.includes(i) ? "num" : ""}">${h}</th>`).join("") +
+    "</tr></thead><tbody>" + rows.map(r => "<tr>" + r.map((c, i) => `<td class="${numCols.includes(i) ? "num" : ""}">${c ?? ""}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+}
+function stackBar(parts, total, limitAt) {
+  return parts.filter(p => p[0] > 0).map(([v, c]) => `<span style="width:${Math.min(100, 100 * v / total)}%;background:${c}"></span>`).join("") +
+    (limitAt != null ? `<span class="limit" style="left:${100 * limitAt / total}%"></span>` : "");
+}
+
+/* ---------------- navigation ---------------- */
+function go(page) { location.hash = page; }
+function showPage() {
+  PAGE = (location.hash || "#overview").slice(1).split("/")[0];
+  if (!document.querySelector(`section[data-page="${PAGE}"]`)) PAGE = "overview";
+  document.querySelectorAll("main section[data-page]").forEach(s => s.hidden = s.dataset.page !== PAGE);
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.page === PAGE));
+  loadPage();
+}
+window.addEventListener("hashchange", showPage);
+async function loadPage() {
+  try {
+    if (PAGE === "schedule") { TODAY = await get("/api/today"); drawTimeline(TODAY); }
+    if (PAGE === "activity") await loadActivity();
+    if (PAGE === "files") { FILES = await get("/api/files?limit=500"); renderFiles(); }
+    if (PAGE === "reports") await loadReports(false);
+    if (PAGE === "settings") await loadSettings();
+    if (PAGE === "overview") await loadOverview();
+  } catch (e) { /* collector offline; status shows it */ }
+}
+
+/* ---------------- controls ---------------- */
+async function control(a) {
+  try { await send("POST", "/api/control/" + a); toast({pause: "Collection paused", resume: "Collection resumed", stop: "Collector stopping"}[a] || "Done"); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+async function confirmStop() {
+  if (await ask("Stop the collector?", "Scheduled downloads stop until the collector is started again. Task Scheduler restarts it at your next logon.", "Stop collector")) control("stop");
+}
+async function confirmRestart() {
+  if (!await ask("Restart the collector?", "The collector closes and starts again in a new window, picking up any settings changes. It takes about 20 seconds.", "Restart")) return;
+  try { await send("POST", "/api/control/restart"); } catch (e) { toast(e.message, true); return; }
+  toast("Restarting… the dashboard reconnects automatically.");
+  SETTINGS = null;
+}
+
+/* ---------------- status (every 5 s) ---------------- */
+async function refresh() {
+  try { S = await get("/api/status"); }
+  catch (e) { S = null; $("status").className = "pill c-offline"; $("statusText").textContent = "Not running"; $("current").textContent = "The collector is not running."; return; }
+  $("status").className = "pill c-" + S.status;
+  const qq = S.quota;
+  $("sideQ").innerHTML = `${qq.remaining} <small>of ${qq.cap}</small>`;
+  $("sideQDay").textContent = qq.used ? `${qq.used} used` : "";
+  $("sideQBar").innerHTML = stackBar([[qq.confirmed + qq.uncertain + qq.reserved, css("--accent")]], qq.cap, qq.cap - qq.safety_reserve);
+  $("statusText").textContent = {running: "Running", paused: "Paused", needs_attention: "Needs attention", stopped: "Stopped"}[S.status] || S.status;
+  $("btnPause").hidden = S.status === "paused" || S.status === "stopped";
+  $("btnResume").hidden = S.status === "running" || S.status === "stopped";
+  $("current").textContent = S.current_job ? "Collecting " + S.current_job.label : (S.pending ? `${S.pending} download${S.pending > 1 ? "s" : ""} waiting` : "Idle, waiting for the next collection");
+  $("clockTime").textContent = hm(S.now) + " ET · " + hmCT(S.now) + " CT";
+  const R = S.resources;
+  $("sideRes").textContent = R ? `Collector ${R.collector_cpu_percent}% CPU · ${R.collector_memory_mb} MB · PC memory ${R.system_memory_percent}% of ${R.system_memory_total_gb} GB` : "";
+  if ($("ovDate")) $("ovDate").textContent = new Date(S.now).toLocaleDateString("en-US", {timeZone: TZ, weekday: "long", month: "long", day: "numeric", year: "numeric"});
+  let market = S.trading_day ? "" : "No trading session today";
+  if (S.trading_day && TODAY && TODAY.open && TODAY.date === ymdISO(S.now)) {
+    const now = new Date(S.now), o = new Date(TODAY.open), c = new Date(TODAY.close);
+    market = now < o ? `Market opens in ${mins(o - now)}` : now < c ? `Market open, closes in ${mins(c - now)}` : "Market closed";
+  }
+  $("clockMarket").textContent = market;
+  const c = S.counts_today, probs = (c.FAILED || 0) + (c.QUARANTINED || 0);
+  $("n-activity").textContent = probs ? `${probs} problem${probs > 1 ? "s" : ""}` : (c.SUCCESS ? c.SUCCESS : "");
+  $("n-activity").className = "count" + (probs ? " bad" : "");
+  $("n-files").textContent = c.SUCCESS || "";
+  $("n-schedule").textContent = S.planned_today ? `${S.planned_today}` : "";
+  if (PAGE === "overview") loadOverview();
+}
+const ymdISO = iso => { const p = fmt(iso, {year: "numeric", month: "2-digit", day: "2-digit"}).split("/"); return `${p[2]}-${p[0]}-${p[1]}`; };
+
+/* ---------------- overview ---------------- */
+async function loadOverview() {
+  if (!S) return;
+  const [files, today, settings] = await Promise.all([get("/api/files?limit=8"), TODAY && Date.now() - (TODAY._t || 0) < 30000 ? TODAY : get("/api/today"), SETTINGS ? SETTINGS : get("/api/settings")]);
+  TODAY = today; TODAY._t = TODAY._t || Date.now(); SETTINGS = settings;
+  const q = S.quota, c = S.counts_today, used = q.confirmed + q.uncertain;
+  // issues
+  const issues = [];
+  if (S.attention) issues.push(["", `<b>Action needed:</b> ${esc(S.attention)}. Complete it in the collector's browser window; collection resumes automatically.`, `<button class="primary" onclick="control('resume')">I've done it</button>`]);
+  if (S.site_limit_reached) issues.push(["bad", "<b>Barchart says the daily download limit is reached.</b> Scheduled downloads are stopped until the allowance resets.", ""]);
+  if (S.status === "paused") issues.push(["", `<b>Collection is paused.</b> ${esc(S.paused_reason || "")}`, `<button class="primary" onclick="control('resume')">Resume</button>`]);
+  if (S.status === "stopped") issues.push(["bad", "<b>The collector is stopping.</b> Start it again with scripts\\start_collector.cmd or the Restart button.", ""]);
+  if (S.broken_reports.length) issues.push(["bad", `<b>Paused after repeated failures:</b> ${S.broken_reports.map(esc).join(", ")}`, `<button onclick="go('reports')">Open reports</button>`]);
+  const probs = (c.FAILED || 0) + (c.QUARANTINED || 0);
+  if (probs) issues.push(["bad", `<b>${probs} download${probs > 1 ? "s" : ""} failed today.</b>`, `<button onclick="ACT='FAILED,QUARANTINED';go('activity')">See problems</button>`]);
+  if (S.copy_pending) issues.push(["", `<b>${S.copy_pending} file${S.copy_pending > 1 ? "s" : ""} not yet copied to OneDrive / the external folder.</b> Collection continues; copies are retried every 5 minutes. Check that the folder exists and OneDrive is running.`, `<button onclick="go('settings')">Settings</button>`]);
+  if (q.remaining <= 25) issues.push(["", `<b>Only ${q.remaining} downloads left today.</b>`, ""]);
+  if (settings && settings.restart_needed) issues.push(["", "<b>Settings were changed.</b> Restart the collector to apply them.", `<button class="primary" onclick="confirmRestart()">Restart</button>`]);
+  $("issues").innerHTML = issues.map(([cls, text, btn]) => `<div class="issue ${cls}"><svg class="ico"><use href="#i-alert"/></svg><span>${text}</span>${btn}</div>`).join("");
+  $("allgood").hidden = issues.length > 0;
+  $("n-overview").textContent = issues.length ? `${issues.length} to check` : "";
+  $("n-overview").className = "count" + (issues.length ? " bad" : "");
+  $("n-settings").textContent = settings && settings.restart_needed ? "restart" : "";
+  $("qDay").textContent = "allowance day " + q.quota_day;
+  drawHours(TODAY);
+  // ledger
+  $("qRemaining").innerHTML = `${q.remaining}<small>of ${q.cap}</small>`;
+  $("qBar").innerHTML = stackBar([[used, css("--accent")], [q.reserved, css("--accent-2")]], q.cap, q.cap - q.safety_reserve);
+  $("qRows").innerHTML = `<div><span class="k"><i style="background:var(--accent)"></i>Used</span><span class="v">${used}</span></div>` +
+    `<div><span class="k"><i style="background:var(--line)"></i>For the schedule</span><span class="v">${q.remaining_scheduled}</span></div>` +
+    `<div><span class="k"><i style="border:1px solid var(--ink)"></i>Kept for manual</span><span class="v">${q.safety_reserve}</span></div>`;
+  $("cSuccess").innerHTML = `${c.SUCCESS || 0}<small>of ${S.planned_today} planned</small>`;
+  $("cBar").innerHTML = stackBar([[c.SUCCESS || 0, css("--ok")], [probs, css("--bad")], [c.SKIPPED || 0, css("--mute")]], Math.max(1, S.planned_today, (c.SUCCESS || 0) + probs + (c.SKIPPED || 0)));
+  $("cFailed").textContent = c.FAILED || 0; $("cQuar").textContent = c.QUARANTINED || 0; $("cSkip").textContent = c.SKIPPED || 0;
+  const limit = q.cap - q.safety_reserve, room = limit - S.planned_today;
+  $("pPlanned").textContent = S.planned_today;
+  $("pBar").innerHTML = stackBar([[S.planned_today, room >= 0 ? css("--accent") : css("--bad")]], q.cap, limit);
+  $("pLimit").textContent = limit;
+  $("pRoomLabel").textContent = room >= 0 ? "Spare for more reports" : "Over the limit by";
+  $("pRoom").innerHTML = room >= 0 ? room : `<span style="color:var(--bad)">${-room}</span>`;
+  const onCount = new Set((TODAY.slots || []).map(s => s.report_id)).size;
+  $("pOn").textContent = REPORTS.length ? REPORTS.filter(r => r.enabled).length : onCount;
+  // next
+  const n = S.next[0];
+  $("nextTime").textContent = n ? when(n.time, S.now) : "Nothing scheduled";
+  $("nextName").textContent = n ? n.name + (n.views > 1 ? ` (${n.views} views)` : "") : "";
+  $("nextIn").textContent = n ? "in " + mins(new Date(n.time) - new Date(S.now)) : "";
+  $("nextList").innerHTML = S.next.length ? S.next.slice(0, 7).map(x => `<div><span class="when">${when(x.time, S.now)}</span><span class="what">${esc(x.name)}</span><span class="muted">${x.views > 1 ? x.views + " views" : ""}</span></div>`).join("")
+    : `<div class="empty">Nothing scheduled.</div>`;
+  $("latestFiles").innerHTML = files.length ? files.map(f => `<div><span class="when">${when(f.downloaded_at, S.now)}</span><span class="what">${esc(f.report_name || f.report_id)} <span class="muted">${esc(f.view)}</span></span><span class="muted num">${(f.row_count ?? 0).toLocaleString()} rows</span></div>`).join("")
+    : `<div class="empty">No files collected yet.</div>`;
+  $("dataRoot").textContent = S.data_root;
+}
+
+
+function toggleTheme() {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("theme", t);
+  if (TODAY) { drawHours(TODAY); if (PAGE === "schedule") drawTimeline(TODAY); }
+}
+/* ---------------- collections by hour (overview chart) ---------------- */
+function drawHours(d) {
+  const el = $("hourChart"); if (!el || !d) return;
+  if (!d.slots || !d.slots.length) { el.innerHTML = `<div class="empty">${d.trading_day ? "No collections scheduled today." : "No trading session today."}</div>`; return; }
+  const hourOf = iso => parseInt(fmt(iso, {hour: "2-digit", hourCycle: "h23"}), 10);
+  const hours = d.slots.map(x => hourOf(x.time)), h0 = Math.min(...hours), h1 = Math.max(...hours);
+  const B = {};
+  for (let h = h0; h <= h1; h++) B[h] = {done: 0, failed: 0, skipped: 0, todo: 0};
+  for (const x of d.slots) {
+    const k = x.status === "done" ? "done" : x.status === "failed" ? "failed" : (x.status === "skipped" || x.status === "missed") ? "skipped" : "todo";
+    B[hourOf(x.time)][k] += x.views;
+  }
+  const max = Math.max(1, ...Object.values(B).map(b => b.done + b.failed + b.skipped + b.todo));
+  const step = max <= 5 ? 1 : max <= 10 ? 2 : max <= 25 ? 5 : 10, top = Math.ceil(max / step) * step;
+  const W = Math.max(480, el.clientWidth - 28), H = 230, L = 34, R = 8, T = 12, Bm = 28;
+  const n = h1 - h0 + 1, bw = Math.min(42, (W - L - R) / n * .56), gx = (W - L - R) / n;
+  const y = v => T + (H - T - Bm) * (1 - v / top);
+  let g = "";
+  for (let v = 0; v <= top; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--chart-grid")}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="${css("--chart-label")}">${v}</text>`;
+  const nowH = hourOf(d.now);
+  for (let h = h0; h <= h1; h++) {
+    const b = B[h], cx = L + gx * (h - h0) + gx / 2, x0 = cx - bw / 2;
+    let acc = 0;
+    for (const [k, c] of [["done", css("--chart-done")], ["failed", css("--chart-bad")], ["skipped", css("--chart-skip")], ["todo", css("--chart-todo")]]) {
+      if (!b[k]) continue;
+      const y1 = y(acc + b[k]), y2 = y(acc);
+      g += `<rect x="${x0}" y="${y1}" width="${bw}" height="${Math.max(1, y2 - y1)}" rx="${acc === 0 && k ? 0 : 0}" fill="${c}"><title>${String(h).padStart(2, "0")}:00 ET: ${b[k]} ${k === "todo" ? "still to come" : k}</title></rect>`;
+      acc += b[k];
+    }
+    if (acc) g += `<rect x="${x0}" y="${y(acc)}" width="${bw}" height="${y(0) - y(acc)}" rx="4" fill="none" stroke="#fff" stroke-width="0"/>`;
+    g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${h === nowH ? css("--accent") : css("--chart-label")}" font-weight="${h === nowH ? 600 : 400}">${String(h).padStart(2, "0")}:00</text>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" font-family="Inter, Segoe UI, sans-serif">${g}</svg>`;
+}
+window.addEventListener("resize", () => PAGE === "overview" && TODAY && drawHours(TODAY));
+
+/* ---------------- schedule ---------------- */
+function drawTimeline(d) {
+  const el = $("timeline");
+  if (!d.slots.length) { el.innerHTML = `<div class="empty">${d.trading_day ? "No collections scheduled today." : "No trading session today. Weekend and holiday collections appear here when due."}</div>`; return; }
+  const W = Math.max(640, el.clientWidth), label = 330, padR = 20, rowH = 40, top = 34;
+  const lanes = [...new Map(d.slots.map(s => [s.report_id, s])).values()].sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
+  const times = d.slots.map(s => +new Date(s.time)); if (d.open) times.push(+new Date(d.open)); if (d.close) times.push(+new Date(d.close));
+  const hour = 3600e3, t0 = Math.floor((Math.min(...times) - 9e5) / hour) * hour, t1 = Math.ceil((Math.max(...times) + 9e5) / hour) * hour;
+  const x = t => label + (W - label - padR) * (t - t0) / (t1 - t0), Ht = top + lanes.length * rowH + 6;
+  let g = "";
+  if (d.open && d.close) g += `<rect x="${x(+new Date(d.open))}" y="${top - 4}" width="${x(+new Date(d.close)) - x(+new Date(d.open))}" height="${Ht - top + 2}" fill="${css("--accent-soft")}" opacity=".7"/>`;
+  for (let t = t0; t <= t1; t += hour) {
+    g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${Ht}" stroke="${css("--line")}"/>`;
+    g += `<text x="${x(t)}" y="18" text-anchor="middle" font-size="14" fill="${css("--sub")}">${hm(new Date(t).toISOString())}</text>`;
+  }
+  const color = {done: css("--ok"), failed: css("--bad"), running: css("--accent"), skipped: css("--mute")};
+  lanes.forEach((ln, i) => {
+    const y = top + i * rowH + rowH / 2;
+    g += `<line x1="0" x2="${W}" y1="${y + rowH / 2}" y2="${y + rowH / 2}" stroke="${css("--line-2")}"/>`;
+    const lc = (CAT[(REPORTS.find(x => x.id === ln.report_id) || {}).asset_class] || ["#2563eb"])[0];
+    g += `<circle cx="4" cy="${y}" r="4" fill="${lc}"/>`;
+    g += `<text x="14" y="${y + 5}" font-size="15.5" font-weight="600" fill="${css("--ink")}">${esc(ln.name.length > 36 ? ln.name.slice(0, 35) + "…" : ln.name)}</text>`;
+    for (const s of d.slots.filter(z => z.report_id === ln.report_id)) {
+      const cx = x(+new Date(s.time)), tip = `<title>${esc(s.name)}, ${hm(s.time)} ET: ${s.status}${s.views > 1 ? " (" + s.views + " views)" : ""}</title>`;
+      if (color[s.status]) g += `<circle cx="${cx}" cy="${y}" r="7" fill="${color[s.status]}">${tip}</circle>`;
+      else if (s.status === "missed") g += `<circle cx="${cx}" cy="${y}" r="6" fill="none" stroke="${css("--mute")}" stroke-width="1.6" stroke-dasharray="2 2">${tip}</circle>`;
+      else g += `<circle cx="${cx}" cy="${y}" r="6" fill="${css("--panel")}" stroke="${css("--accent-2")}" stroke-width="2">${tip}</circle>`;
+    }
+  });
+  const now = +new Date(d.now);
+  if (now >= t0 && now <= t1) g += `<line x1="${x(now)}" x2="${x(now)}" y1="${top - 8}" y2="${Ht}" stroke="${css("--bad")}" stroke-width="2"/><text x="${x(now) + 6}" y="${top - 12}" font-size="13" font-weight="600" fill="${css("--bad")}">Now ${hm(d.now)}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${Ht}" width="100%" height="${Ht}" font-family="Segoe UI, Arial, sans-serif">${g}</svg>`;
+}
+window.addEventListener("resize", () => PAGE === "schedule" && TODAY && drawTimeline(TODAY));
+
+/* ---------------- activity ---------------- */
+const STATE_CLASS = {SUCCESS: "s-ok", FAILED: "s-bad", QUARANTINED: "s-warn", SKIPPED: "s-mute"};
+const STATE_TEXT = {SUCCESS: "Collected", FAILED: "Failed", QUARANTINED: "Quarantined", SKIPPED: "Skipped", PENDING: "Waiting", RESERVED: "Starting", RUNNING: "Downloading", VALIDATING: "Checking"};
+const LEVEL_CLASS = {info: "s-info", warning: "s-warn", error: "s-bad", attention: "s-warn"};
+document.querySelectorAll("#actFilter button").forEach(b => b.onclick = () => { ACT = b.dataset.f; loadActivity(); });
+async function loadActivity() {
+  document.querySelectorAll("#actFilter button").forEach(b => b.classList.toggle("on", b.dataset.f === ACT));
+  if (ACT === "LOG") {
+    const ev = await get("/api/events?limit=300");
+    $("activityTable").innerHTML = table(["Time", "Level", "Source", "Message"], ev.map(e => [dhm(e.time),
+      `<span class="${LEVEL_CLASS[e.level] || "s-mute"}">${e.level[0].toUpperCase() + e.level.slice(1)}</span>`, esc(e.component), `<span class="wrap">${esc(e.message)}</span>`]), [], "No log entries.");
+    return;
+  }
+  const jobs = await get("/api/jobs?limit=300" + (ACT ? "&state=" + ACT : ""));
+  $("activityTable").innerHTML = table(["Updated", "Report", "View", "Slot", "Result", "Attempt", "Detail"], jobs.map(j => [
+    dhm(j.updated_at), `<span class="rname">${esc(j.report_id)}</span>${j.manual ? ` <span class="tag">manual</span>` : ""}`, esc(j.view), hm(j.slot_time),
+    `<span class="${STATE_CLASS[j.state] || "s-info"}">${STATE_TEXT[j.state] || j.state}</span>`, j.attempts,
+    `<span class="wrap muted">${esc(j.reason || j.last_error || (j.file_path || "").split(/[\\/]/).pop())}</span>`]), [5], "No downloads match this filter.");
+}
+
+/* ---------------- files ---------------- */
+function renderFiles() {
+  const q = $("fileSearch").value.trim().toLowerCase();
+  const list = FILES.filter(f => !q || (f.report_id + " " + (f.report_name || "") + " " + f.file_path).toLowerCase().includes(q));
+  $("filesTable").innerHTML = table(["Downloaded", "Report", "View", "Rows", "Size", "Notes", "File", ""], list.map((f, i) => [
+    dhm(f.downloaded_at), `<div class="rname">${esc(f.report_name || f.report_id)}</div><div class="rid">${esc(f.report_id)}</div>`, esc(f.view),
+    (f.row_count ?? "").toLocaleString(), kb(f.file_size_bytes),
+    [f.identical_to_previous ? "Unchanged" : "", f.schema_changed ? `<span class="s-warn">Columns changed</span>` : ""].filter(Boolean).join(", "),
+    `<span class="mono wrap">${esc((f.file_path || "").split(/[\\/]/).pop())}</span>`,
+    `<button class="small" onclick="copyPath(${FILES.indexOf(f)})">Copy path</button>`]), [3, 4], q ? "No files match." : "No files collected yet.");
+}
+async function copyPath(i) { try { await navigator.clipboard.writeText(FILES[i].file_path); toast("Path copied"); } catch (e) { toast(FILES[i].file_path); } }
+
+/* ---------------- reports: list + editor ---------------- */
+const VIEWS = [["main", "Main"], ["technical", "Technical"], ["performance", "Performance"], ["moving_averages", "Moving Averages"],
+  ["fundamental", "Fundamental"], ["mini_chart", "Mini-Chart"], ["pre_post_market", "Pre-Post Market"]];
+const userOpen = new Set(JSON.parse(localStorage.getItem("groupsOpen") || "[]")), userClosed = new Set(JSON.parse(localStorage.getItem("groupsClosed") || "[]"));
+let SEL = null, DIRTY = false, previewTimer = null, EDIT_ID = null;
+document.querySelectorAll("#repFilter button").forEach(b => b.onclick = () => { REPF = b.dataset.f; document.querySelectorAll("#repFilter button").forEach(x => x.classList.toggle("on", x === b)); renderList(); });
+
+async function loadReports(force) {
+  REPORTS = await get("/api/reports");
+  renderBudget(await get("/api/plan"));
+  renderList();
+  if (!SEL) SEL = (location.hash.split("/")[1]) || (REPORTS.find(r => r.enabled) || REPORTS[0] || {}).id;
+  if (force || EDIT_ID !== SEL) { if (!DIRTY || force === "saved") renderEditor(); }
+}
+function renderBudget(p) {
+  const limit = p.cap - p.safety_reserve;
+  $("bPlanned").innerHTML = `${p.total} <span style="font-size:16px;font-weight:400;color:var(--sub)">of ${limit} allowed</span>`;
+  $("bBar").innerHTML = stackBar([[p.total, p.total <= limit ? css("--accent") : css("--bad")]], p.cap, limit);
+  $("bText").textContent = p.total <= limit ? `${limit - p.total} downloads spare. Daily allowance ${p.cap}, with ${p.safety_reserve} kept for manual downloads.`
+    : `${p.total - limit} over the limit. Low-priority reports will be skipped when the allowance runs short.`;
+  $("n-reports").textContent = `${REPORTS.filter(r => r.enabled).length} on`;
+}
+function statusOf(r) {
+  const h = r.health || {}, paused = h.paused_until && new Date(h.paused_until) > new Date();
+  if (r.email_covered) return ["mk-none", "Delivered by email; not downloaded"];
+  if (paused) return ["mk-bad", "Paused after repeated failures"];
+  if (h.consecutive_failures) return ["mk-warn", `${h.consecutive_failures} failed attempt(s) in a row`];
+  if (r.verified) return ["mk-ok", "Tested: a real download has worked"];
+  return ["mk-none", "Not tested yet"];
+}
+function renderList() {
+  const q = $("repSearch").value.trim().toLowerCase();
+  const match = r => (REPF === "all" || (REPF === "on") === r.enabled) && (!q || (r.name + " " + r.id + " " + r.url + " " + (r.description || "")).toLowerCase().includes(q));
+  const known = new Set(GROUPS.map(g => g[0]));
+  const groups = [...GROUPS, ...[...new Set(REPORTS.map(r => r.asset_class))].filter(a => !known.has(a)).map(a => [a, a])];
+  $("rlist").innerHTML = groups.map(([key, title]) => {
+    const all = REPORTS.filter(r => r.asset_class === key), list = all.filter(match);
+    if (!list.length) return "";
+    const on = all.filter(r => r.enabled).length, per = all.filter(r => r.enabled).reduce((a, r) => a + r.downloads_today, 0);
+    const open = !!q || userOpen.has(key) || (!userClosed.has(key) && (on > 0 || list.some(r => r.id === SEL)));
+    return `<div class="rgroup-head" style="${catStyle(key)}" data-group="${key}" data-open="${open ? 1 : 0}">
+        <h4 onclick="toggleGroup('${key}')">${open ? "▾" : "▸"} ${esc(title)}</h4>
+        <span class="meta">${on}/${all.length} on · ${per}/day</span>
+        <button onclick="bulk('${key}', true)" ${on === all.length ? "disabled" : ""}>All on</button>
+        <button onclick="bulk('${key}', false)" ${on === 0 ? "disabled" : ""}>All off</button>
+      </div>` + (open ? list.map(r => {
+        const [mk] = statusOf(r);
+        return `<div class="ritem ${r.enabled ? "" : "off"} ${r.id === SEL ? "sel" : ""}" style="${catStyle(r.asset_class)}" data-id="${r.id}" onclick="selectReport('${r.id}')">
+          <label class="switch" onclick="event.stopPropagation()"><input type="checkbox" ${r.enabled ? "checked" : ""} onchange="toggle('${r.id}', this.checked)"><span></span></label>
+          <div><div class="nm">${esc(r.name)}</div><div class="sub">${esc(r.schedule_text)}</div></div>
+          <div class="pd">${r.enabled ? r.downloads_today + "/day" : ""}</div>
+          <span class="mark ${mk}"></span>
+        </div>`;
+      }).join("") : "");
+  }).join("") || `<div class="empty">No reports match.</div>`;
+  document.querySelectorAll("#rlist .ritem").forEach(el => {
+    el.addEventListener("mouseenter", e => showTip(e, el.dataset.id));
+    el.addEventListener("mousemove", moveTip);
+    el.addEventListener("mouseleave", () => $("tip").style.display = "none");
+  });
+}
+function showTip(e, id) {
+  const r = REPORTS.find(x => x.id === id); if (!r) return;
+  const [, st] = statusOf(r);
+  $("tip").innerHTML = `<b>${esc(r.name)}</b>${esc(r.description || "No description yet.")}<div style="margin-top:6px;opacity:.8">${esc(st)}</div>`;
+  $("tip").style.display = "block"; moveTip(e);
+}
+function moveTip(e) {
+  const t = $("tip"), w = t.offsetWidth, h = t.offsetHeight;
+  let x = e.clientX + 18, y = e.clientY + 16;
+  if (x + w > innerWidth - 10) x = e.clientX - w - 18;
+  if (y + h > innerHeight - 10) y = e.clientY - h - 12;
+  t.style.left = x + "px"; t.style.top = y + "px";
+}
+function toggleGroup(key) {
+  const g = document.querySelector(`.rgroup-head[data-group="${key}"]`), isOpen = g && g.dataset.open === "1";
+  if (isOpen) { userOpen.delete(key); userClosed.add(key); } else { userClosed.delete(key); userOpen.add(key); }
+  localStorage.setItem("groupsOpen", JSON.stringify([...userOpen])); localStorage.setItem("groupsClosed", JSON.stringify([...userClosed]));
+  renderList();
+}
+async function selectReport(id) {
+  if (id === SEL) return;
+  if (DIRTY && !await ask("Discard unsaved changes?", "You have changed this report but not saved it.", "Discard changes")) return;
+  SEL = id; DIRTY = false;
+  history.replaceState(null, "", "#reports/" + id);
+  renderList(); renderEditor();
+}
+async function bulk(key, on) {
+  const ids = REPORTS.filter(r => r.asset_class === key && r.enabled !== on).map(r => r.id);
+  if (!ids.length) return;
+  try {
+    const p = await send("POST", "/api/reports/bulk", {ids, enabled: on, dry_run: true});
+    const title = GROUPS.find(g => g[0] === key)?.[1] || key;
+    const msg = `${ids.length} report${ids.length > 1 ? "s" : ""} in ${title} will be switched ${on ? "on" : "off"}. Planned downloads on a trading day: ${p.planned_before} → ${p.planned_after} (limit ${p.cap - p.safety_reserve}).` + (p.fits ? "" : " This is over the limit; low-priority reports will be skipped.");
+    if (!await ask(`Switch ${title} ${on ? "on" : "off"}?`, msg, on ? "Switch on" : "Switch off")) return;
+    await send("POST", "/api/reports/bulk", {ids, enabled: on});
+    toast(`${title}: ${ids.length} switched ${on ? "on" : "off"}`); loadReports(false); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function toggle(id, on) {
+  try { const r = await send("PATCH", "/api/reports/" + id, {enabled: on}); toast(`${id} switched ${on ? "on" : "off"}. Plan: ${r.planned_after} downloads a day.`); await loadReports(false); if (id === SEL && !DIRTY) renderEditor(); refresh(); }
+  catch (e) { toast(e.message, true); loadReports(false); }
+}
+async function manual(id, view) {
+  if (!await ask("Download now?", `${id} (${view} view) will be downloaded now. This uses 1 download from today's allowance.`, "Download")) return;
+  try { await send("POST", "/api/download", {report_id: id, view}); toast(`Queued ${id}, ${view} view. It appears under Activity in a moment.`); refresh(); } catch (e) { toast(e.message, true); }
+}
+async function resetHealth(id) { await send("POST", `/api/reports/${id}/reset`); toast(`${id} unpaused`); loadReports(false); if (!DIRTY) renderEditor(); }
+
+function renderEditor() {
+  const r = REPORTS.find(x => x.id === SEL);
+  if (!r) { $("editorBody").innerHTML = `<div class="empty">Select a report on the left.</div>`; $("efoot").hidden = true; return; }
+  const s = r.schedule, h = r.health || {}, paused = h.paused_until && new Date(h.paused_until) > new Date();
+  const kind = s.manual ? "manual" : s.every != null ? "every" : s.post_close != null ? "post_close" : "at";
+  const days = Array.isArray(s.days) ? s.days[0] : s.days;
+  const [, st] = statusOf(r);
+  // Pages with their own views (e.g. calendar dates) list those instead of Barchart's standard views.
+  const viewList = r.custom_views ? r.views.map(v => [v, (r.view_labels || {})[v] || v]) : VIEWS;
+  const viewChecks = viewList.map(([v, label]) => {
+    const dis = r.single_view && v !== "main";
+    return `<label class="${dis ? "dis" : ""}"><input type="checkbox" data-view="${v}" ${r.views.includes(v) ? "checked" : ""} ${dis ? "disabled" : ""}> ${label}</label>`;
+  }).join("");
+  $("editorBody").innerHTML = `<div class="editor" style="${catStyle(r.asset_class)}"><div class="ehead"><span class="cat">${esc(groupTitle(r.asset_class))}</span>
+    <h3 class="title">${esc(r.name)}</h3>
+    <div class="ident"><span class="mono">${esc(r.id)}</span><a href="${esc(r.url)}" target="_blank" rel="noopener">Open on Barchart ↗</a></div>
+    <p class="desc">${esc(r.description || "No description yet. Add one below.")}</p></div><div class="ebody">
+    <div class="facts">
+      <div><div class="k">Collection</div><div class="v"><label class="switch" style="vertical-align:-4px;margin-right:8px"><input type="checkbox" ${r.enabled ? "checked" : ""} onchange="toggle('${r.id}', this.checked)"><span></span></label>${r.enabled ? "On" : "Off"}</div></div>
+      <div><div class="k">Downloads per day</div><div class="v">${r.enabled ? r.downloads_today : 0}</div></div>
+      <div><div class="k">Next collection</div><div class="v">${r.next_slot ? dhm(r.next_slot) + ` <span class="muted">(${hmCT(r.next_slot)} CT)</span>` : "–"}</div></div>
+      <div><div class="k">Last file</div><div class="v">${r.last_download ? dhm(r.last_download) : "Never"}</div></div>
+    </div>
+    <div class="eblock"><h4>Download now</h4>
+      <div class="views">${r.views.map(v => `<button onclick="manual('${r.id}','${v}')">${esc((r.view_labels || {})[v] || v.replace(/_/g, " "))} view ↓</button>`).join("")}
+      <span class="muted" style="align-self:center;margin-left:8px">${esc(st)}${paused ? ` · <button class="link" onclick="resetHealth('${r.id}')">Unpause</button>` : ""}</span></div>
+    </div>
+    <div class="eblock"><h4>Schedule</h4>
+      <div class="egrid">
+        <div class="ef"><label>Schedule type</label><select id="eKind" onchange="kindChanged2();edited()">
+          <option value="every" ${kind === "every" ? "selected" : ""}>Every N minutes within a window</option>
+          <option value="at" ${kind === "at" ? "selected" : ""}>At fixed time(s)</option>
+          <option value="post_close" ${kind === "post_close" ? "selected" : ""}>Minutes after market close</option>
+          <option value="manual" ${kind === "manual" ? "selected" : ""}>Manual only (Download now)</option></select></div>
+        <div class="ef"><label>Days</label><select id="eDays" onchange="edited()">
+          ${[["trading", "Trading days"], ["weekdays", "Weekdays"], ["daily", "Every day"], ["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]]
+            .map(([v, l]) => `<option value="${v}" ${days === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="ef" data-k="every"><label>Every (minutes)</label><input id="eEvery" type="number" min="5" step="5" title="60 = hourly, 120 = every two hours" value="${s.every != null ? parseInt(s.every) * (/h$/.test(String(s.every)) ? 60 : 1) : 15}" oninput="edited()"></div>
+        <div class="ef" data-k="every"><label>Window (Eastern)</label><input id="eWindow" list="windowNames" value="${esc(s.window || "09:45-16:15")}" oninput="edited()"><datalist id="windowNames"><option value="premarket">04:00-09:30</option><option value="regular">09:30-16:00</option><option value="after_hours">16:00-20:00</option><option value="overnight">20:00-04:00 (next day)</option><option value="extended">04:00-20:00</option></datalist><div class="hint">For example 09:45-16:15, or premarket, regular, after_hours, overnight. An end before the start runs past midnight.</div></div>
+        <div class="ef" data-k-not="manual"><label>Days of the month <span class="muted" style="font-weight:400">(optional, monthly)</span></label><input id="eMonthDays" value="${esc((s.month_days || []).map(x => x === -1 ? "last" : x).join(", "))}" placeholder="e.g. 1, 15, last" oninput="edited()"><div class="hint">Leave empty to run on every matching day</div></div>
+        <div class="ef full" data-k="at"><label>Times (Eastern), comma separated</label><input id="eAt" value="${esc([].concat(s.at || s.pre_market || []).join(", "))}" oninput="edited();atHint()"><div class="hint" id="eAtHint"></div></div>
+        <div class="ef" data-k="post_close"><label>Minutes after the close</label><input id="ePost" type="number" min="0" value="${s.post_close != null ? parseInt(String(s.post_close).replace(/\D/g, "")) : 30}" oninput="edited()"><div class="hint">Uses the real close time, including early-close days</div></div>
+        <div class="ef"><label>Priority</label><select id="ePriority" onchange="edited()">${[1,2,3,4,5,6,7,8,9].map(p => `<option value="${p}" ${r.priority === p ? "selected" : ""}>${p}${p === 1 ? " (most important)" : p === 9 ? " (least important)" : ""}</option>`).join("")}</select>
+          <div class="hint">When downloads run short, lower priorities are skipped first</div></div>
+      </div>
+    </div>
+    <div class="eblock"><h4>Views</h4>
+      <div class="checks" id="eViews">${viewChecks}</div>
+      <div class="hint muted" style="margin-top:8px">${r.single_view ? "This page has only one view." : "Each view selected is one download per collection."}</div>
+    </div>
+    <div class="eblock"><h4>Description and notes</h4>
+      <div class="egrid">
+        <div class="ef full"><label>Name</label><input id="eName" value="${esc(r.name)}" oninput="edited()"></div>
+        <div class="ef full"><label>Description <span class="muted" style="font-weight:400">(shown as the tooltip in the list)</span></label><textarea id="eDesc" oninput="edited()">${esc(r.description || "")}</textarea></div>
+        <div class="ef full"><label>Notes</label><textarea id="eNotes" oninput="edited()">${esc(r.notes || "")}</textarea></div>
+        <div class="ef full"><div class="checks"><label><input type="checkbox" id="eEmail" ${r.email_covered ? "checked" : ""} onchange="edited()"> This report already arrives by Barchart email, so do not download it</label></div></div>
+      </div>
+    </div>
+    <div class="muted" style="padding-bottom:8px">Page address: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></div>
+    ${r.source === "symbol" ? `<div class="actions" style="padding-bottom:20px"><span class="muted">Symbol report (${esc(r.notes || "")}) · ${esc((r.methods || []).join(" + ").toUpperCase())}${Object.keys(r.params || {}).length ? " · " + esc(Object.entries(r.params).map(([k, v]) => k + " " + v).join(", ")) : ""}</span>
+      <button class="danger" onclick="removeSymbolReport('${r.id}')">Remove this symbol report</button></div>`
+    : (r.asset_class === "custom" || r.page_type === "steps") ? `<div class="actions" style="padding-bottom:20px"><button onclick="go('addreport');setTimeout(() => arLoad('${r.id}'), 500)">Edit steps and capture…</button></div>` : ""}
+  </div></div>`;
+  document.querySelectorAll("#eViews input").forEach(el => el.addEventListener("change", edited));
+  kindChanged2();
+  $("efoot").hidden = false; DIRTY = false; EDIT_ID = r.id; updateFoot("");
+}
+function kindChanged2() {
+  const k = $("eKind").value;
+  document.querySelectorAll("[data-k]").forEach(el => el.hidden = el.dataset.k !== k);
+  document.querySelectorAll("[data-k-not]").forEach(el => el.hidden = el.dataset.kNot === k);
+  $("eDays").closest(".ef").hidden = k === "manual";
+  atHint();
+}
+function atHint() {  // show the Central-time equivalents of the Eastern times
+  const el = $("eAtHint"); if (!el) return;
+  const ct = $("eAt").value.split(",").map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => {
+    const [h, m] = x.split(":").map(Number); return `${String((h + 23) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")} CT`; });
+  el.textContent = ct.length ? "= " + ct.join(", ") : "";
+}
+function editBody() {
+  const k = $("eKind").value, daysSel = $("eDays").value;
+  const schedule = {days: ["trading", "weekdays", "daily"].includes(daysSel) ? daysSel : [daysSel]};
+  if (k === "every") { schedule.every = parseInt($("eEvery").value); schedule.window = $("eWindow").value.trim(); }
+  if (k === "at") schedule.at = $("eAt").value.split(",").map(x => x.trim()).filter(Boolean);
+  if (k === "post_close") schedule.post_close = parseInt($("ePost").value);
+  if (k === "manual") return {schedule: {manual: true}, ...editRest()};
+  const md = $("eMonthDays").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean).map(x => x === "last" ? -1 : parseInt(x));
+  if (md.length) schedule.month_days = md;
+  return {schedule, ...editRest()};
+}
+function editRest() {
+  const views = [...document.querySelectorAll("#eViews input:checked")].map(el => el.dataset.view);
+  return {views, priority: parseInt($("ePriority").value), name: $("eName").value.trim(),
+          description: $("eDesc").value.trim(), notes: $("eNotes").value.trim(), email_covered: $("eEmail").checked};
+}
+function updateFoot(msg) {
+  $("eSave").disabled = !DIRTY; $("eDiscard").disabled = !DIRTY;
+  $("eDirty").textContent = DIRTY ? "Unsaved changes" : "";
+  $("ePreview").innerHTML = msg;
+}
+function edited() {
+  DIRTY = true; updateFoot($("ePreview").innerHTML);
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    try {
+      const r = await send("PATCH", "/api/reports/" + SEL, {...editBody(), dry_run: true});
+      const d = r.planned_after - r.planned_before;
+      updateFoot(`Planned per trading day: <b>${r.planned_before} → ${r.planned_after}</b> (${d >= 0 ? "+" : ""}${d}) of ${r.cap - r.safety_reserve}` + (r.fits ? "" : ` <span class="s-bad">over the limit</span>`));
+    } catch (e) { updateFoot(`<span class="s-bad">${esc(e.message)}</span>`); }
+  }, 400);
+}
+async function saveReport() {
+  try {
+    await send("PATCH", "/api/reports/" + SEL, editBody());
+    DIRTY = false; toast("Saved"); await loadReports("saved"); refresh();
+  } catch (e) { updateFoot(`<span class="s-bad">${esc(e.message)}</span>`); toast(e.message, true); }
+}
+async function removeSymbolReport(id) {
+  if (!await ask("Remove symbol report?", "It will no longer be collected. Files already collected are kept.", "Remove")) return;
+  try { await send("DELETE", "/api/symbol-reports/" + id); toast("Removed"); SEL = null; await loadReports("saved"); refresh(); }
+  catch (e) { toast(e.message, true); }
+}
+function discardReport() { DIRTY = false; renderEditor(); }
+
+/* ---------------- settings ---------------- */
+const SECTIONS = [["Downloads", ["quota.daily_cap", "quota.safety_reserve", "quota.reset_time", "quota.text_counts", "quota.screenshot_counts"]],
+  ["Browser and retries", ["browser.min_gap_seconds", "browser.page_timeout_seconds", "browser.idle_close_minutes", "retry.max_attempts", "retry.circuit_breaker_failures", "retry.circuit_breaker_cooldown_minutes"]],
+  ["File checks", ["validation.min_rows", "validation.on_schema_change"]],
+  ["Notifications", ["notifications.windows_toast", "notifications.low_quota_warning", "notifications.webhook_url"]],
+  ["Storage", ["data_root", "storage.onedrive_dir", "storage.external_dir", "storage.filename_pattern"]]];
+async function loadSettings() {
+  SETTINGS = await get("/api/settings");
+  $("setFile").textContent = SETTINGS.file;
+  $("restartNote").hidden = !SETTINGS.restart_needed;
+  const byKey = Object.fromEntries(SETTINGS.fields.map(f => [f.key, f]));
+  $("settingsForm").innerHTML = SECTIONS.map(([title, keys]) => `<h3 class="section" style="grid-column:1/-1;margin:22px 0 4px">${title}</h3>` + keys.map(k => {
+    const f = byKey[k]; if (!f) return "";
+    let input;
+    if (f.type === "bool") input = `<select data-key="${k}"><option value="true" ${f.value ? "selected" : ""}>On</option><option value="false" ${!f.value ? "selected" : ""}>Off</option></select>`;
+    else if (k === "validation.on_schema_change") input = `<select data-key="${k}"><option value="alert" ${f.value === "alert" ? "selected" : ""}>Alert and keep the file</option><option value="quarantine" ${f.value === "quarantine" ? "selected" : ""}>Quarantine the file</option></select>`;
+    else input = `<input data-key="${k}" value="${esc(f.value ?? "")}" ${f.type === "int" || f.type === "float" ? 'type="number" step="any"' : ""}>`;
+    const wide = k === "data_root" || k.startsWith("storage.") || k === "notifications.webhook_url" ? " wide" : "";
+    return `<div class="field${wide}"><label>${esc(f.label)}<small>${k}</small></label>${input}</div>`;
+  }).join("")).join("");
+  $("settingsForm").querySelectorAll("[data-key]").forEach(el => el.addEventListener("input", markChanged));
+  $("settingsForm").querySelectorAll("select[data-key]").forEach(el => el.addEventListener("change", markChanged));
+  $("saveSettings").disabled = true; $("saveMsg").textContent = "";
+}
+function readForm() {
+  const byKey = Object.fromEntries(SETTINGS.fields.map(f => [f.key, f])), changes = {};
+  $("settingsForm").querySelectorAll("[data-key]").forEach(el => {
+    const f = byKey[el.dataset.key]; let v = el.value;
+    if (f.type === "bool") v = v === "true"; else if (f.type === "int") v = v === "" ? null : parseInt(v); else if (f.type === "float") v = v === "" ? null : parseFloat(v); else v = v.trim() || null;
+    if (String(v) !== String(f.value)) changes[f.key] = v;
+  });
+  return changes;
+}
+function markChanged() {
+  const ch = readForm();
+  $("settingsForm").querySelectorAll("[data-key]").forEach(el => el.closest(".field").classList.toggle("changed", el.dataset.key in ch));
+  $("saveSettings").disabled = !Object.keys(ch).length;
+  $("saveMsg").textContent = Object.keys(ch).length ? `${Object.keys(ch).length} unsaved change${Object.keys(ch).length > 1 ? "s" : ""}` : "";
+}
+async function saveSettings() {
+  try { SETTINGS = await send("PUT", "/api/settings", {changes: readForm()}); toast("Settings saved. Restart the collector to apply them."); await loadSettings(); }
+  catch (e) { $("saveMsg").textContent = e.message; toast(e.message, true); }
+}
+
+get("/api/reports").then(r => { REPORTS = r; }).catch(() => {}).finally(() => refresh().then(showPage));
+setInterval(refresh, 5000);
+setInterval(() => PAGE !== "overview" && PAGE !== "settings" && loadPage(), 15000);
+</script>
+<script src="/pages.js"></script>
+</body>
+</html>

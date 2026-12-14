@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# runtime state - never commit
+data/
+logs/
+browser_profiles/
+config/backups/
+*.db
+*.db-wal
+*.db-shm
+*.lock
+dist/
+
+# collected files (default data folder)
+Downloads/
